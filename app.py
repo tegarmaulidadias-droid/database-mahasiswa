@@ -918,6 +918,10 @@ def halaman_laporan():
     conn = get_connection()
     cursor = conn.cursor(dictionary=True)
 
+    # ==========================================
+    # 1. RINGKASAN DATA
+    # ==========================================
+
     cursor.execute("SELECT COUNT(*) AS total FROM mahasiswa")
     total_mahasiswa = cursor.fetchone()["total"]
 
@@ -933,84 +937,191 @@ def halaman_laporan():
     cursor.execute("SELECT COUNT(*) AS total FROM krs")
     total_krs = cursor.fetchone()["total"]
 
+    # ==========================================
+    # 2. DATA MAHASISWA
+    # ==========================================
+
     cursor.execute("""
-        SELECT
-            m.nim,
-            m.nama_mahasiswa,
-            m.jenis_kelamin,
-            m.tanggal_lahir,
-            p.nama_prodi
+        SELECT m.nim, m.nama_mahasiswa, m.jenis_kelamin,
+               m.tanggal_lahir, m.alamat, p.nama_prodi
         FROM mahasiswa m
-        LEFT JOIN program_studi p
-            ON m.id_prodi = p.id_prodi
+        LEFT JOIN program_studi p ON m.id_prodi = p.id_prodi
         ORDER BY m.nim
     """)
     data_mahasiswa = cursor.fetchall()
 
+    # ==========================================
+    # 3. DATA DOSEN
+    # ==========================================
+
     cursor.execute("""
-        SELECT
-            p.nama_prodi,
-            COUNT(m.nim) AS jumlah_mahasiswa
+        SELECT d.nidn, d.nama_dosen, d.no_telepon, p.nama_prodi
+        FROM dosen d
+        LEFT JOIN program_studi p ON d.id_prodi = p.id_prodi
+        ORDER BY d.nidn
+    """)
+    data_dosen = cursor.fetchall()
+
+    # ==========================================
+    # 4. DATA PROGRAM STUDI
+    # ==========================================
+
+    cursor.execute("""
+        SELECT id_prodi, nama_prodi, jenjang, akreditasi
+        FROM program_studi
+        ORDER BY id_prodi
+    """)
+    data_prodi_lengkap = cursor.fetchall()
+
+    # ==========================================
+    # 5. DATA MATA KULIAH
+    # ==========================================
+
+    cursor.execute("""
+        SELECT mk.id_mk, mk.nama_mk, mk.semester,
+               mk.sks, d.nama_dosen
+        FROM mata_kuliah mk
+        LEFT JOIN dosen d ON mk.nidn = d.nidn
+        ORDER BY mk.id_mk
+    """)
+    data_mk = cursor.fetchall()
+
+    # ==========================================
+    # 6. DATA KRS
+    # ==========================================
+
+    cursor.execute("""
+        SELECT k.id_krs, k.nim, m.nama_mahasiswa,
+               mk.nama_mk, k.semester, k.nilai_angka
+        FROM krs k
+        LEFT JOIN mahasiswa m ON k.nim = m.nim
+        LEFT JOIN mata_kuliah mk ON k.id_mk = mk.id_mk
+        ORDER BY k.id_krs
+    """)
+    data_krs = cursor.fetchall()
+
+    # ==========================================
+    # 7. DISTRIBUSI MAHASISWA PER PRODI
+    # ==========================================
+
+    cursor.execute("""
+        SELECT p.nama_prodi, COUNT(m.nim) AS jumlah_mahasiswa
         FROM program_studi p
-        LEFT JOIN mahasiswa m
-            ON p.id_prodi = m.id_prodi
+        LEFT JOIN mahasiswa m ON p.id_prodi = m.id_prodi
         GROUP BY p.id_prodi, p.nama_prodi
         ORDER BY p.id_prodi
     """)
-    data_prodi = cursor.fetchall()
+    distribusi_prodi = cursor.fetchall()
 
     cursor.close()
     conn.close()
 
-    rows_mahasiswa = ""
+    # ==========================================
+    # 8. FUNGSI MEMBUAT BARIS TABEL
+    # ==========================================
 
-    for nomor, mhs in enumerate(data_mahasiswa, start=1):
-        tanggal = mhs["tanggal_lahir"]
-        tanggal = tanggal.strftime("%d-%m-%Y") if tanggal else "-"
+    def buat_rows(data, kolom, jumlah_kolom):
+        hasil = ""
 
-        rows_mahasiswa += f"""
-            <tr>
-                <td>{nomor}</td>
-                <td><strong>{escape(str(mhs["nim"]))}</strong></td>
-                <td>{escape(str(mhs["nama_mahasiswa"]))}</td>
-                <td>{escape(str(mhs["jenis_kelamin"]))}</td>
-                <td>{escape(str(tanggal))}</td>
-                <td>{escape(str(mhs["nama_prodi"] or "-"))}</td>
-            </tr>
-        """
+        for nomor, item in enumerate(data, start=1):
+            hasil += f"<tr><td>{nomor}</td>"
 
-    if not rows_mahasiswa:
-        rows_mahasiswa = """
-            <tr>
-                <td colspan="6" class="empty">
-                    Belum ada data mahasiswa.
-                </td>
-            </tr>
-        """
+            for key in kolom:
+                nilai = item.get(key)
 
-    rows_prodi = ""
+                if nilai is None:
+                    nilai = "-"
 
-    for prodi in data_prodi:
+                elif key == "tanggal_lahir":
+                    nilai = nilai.strftime("%d-%m-%Y")
+
+                elif key == "nilai_angka":
+                    nilai = f"{float(nilai):.2f}"
+
+                hasil += f"<td>{escape(str(nilai))}</td>"
+
+            hasil += "</tr>"
+
+        if not hasil:
+            hasil = f"""
+                <tr>
+                    <td colspan="{jumlah_kolom + 1}"
+                        style="text-align:center;">
+                        Belum ada data.
+                    </td>
+                </tr>
+            """
+
+        return hasil
+
+    # ==========================================
+    # 9. MEMBUAT TABEL 5 LAPORAN
+    # ==========================================
+
+    rows_mahasiswa = buat_rows(
+        data_mahasiswa,
+        ["nim", "nama_mahasiswa", "jenis_kelamin",
+         "tanggal_lahir", "alamat", "nama_prodi"],
+        6
+    )
+
+    rows_dosen = buat_rows(
+        data_dosen,
+        ["nidn", "nama_dosen", "no_telepon", "nama_prodi"],
+        4
+    )
+
+    rows_prodi = buat_rows(
+        data_prodi_lengkap,
+        ["id_prodi", "nama_prodi", "jenjang", "akreditasi"],
+        4
+    )
+
+    rows_mk = buat_rows(
+        data_mk,
+        ["id_mk", "nama_mk", "semester", "sks", "nama_dosen"],
+        5
+    )
+
+    rows_krs = buat_rows(
+        data_krs,
+        ["id_krs", "nim", "nama_mahasiswa",
+         "nama_mk", "semester", "nilai_angka"],
+        6
+    )
+
+    # ==========================================
+    # 10. DISTRIBUSI PROGRAM STUDI
+    # ==========================================
+
+    html_distribusi = ""
+
+    for prodi in distribusi_prodi:
         jumlah = prodi["jumlah_mahasiswa"]
+
         persentase = (
             (jumlah / total_mahasiswa) * 100
             if total_mahasiswa > 0 else 0
         )
 
-        rows_prodi += f"""
+        html_distribusi += f"""
             <div class="report-prodi-item">
                 <div class="report-prodi-info">
                     <span>{escape(str(prodi["nama_prodi"]))}</span>
                     <strong>{jumlah} mahasiswa</strong>
                 </div>
                 <div class="report-progress">
-                    <div style="width: {persentase:.1f}%"></div>
+                    <div style="width:{persentase:.1f}%"></div>
                 </div>
             </div>
         """
 
-    if not rows_prodi:
-        rows_prodi = "<p>Belum ada data program studi.</p>"
+    if not html_distribusi:
+        html_distribusi = "<p>Belum ada data program studi.</p>"
+
+    # ==========================================
+    # 11. TAMPILAN HALAMAN LAPORAN
+    # ==========================================
 
     content = f"""
         <section class="report-page">
@@ -1020,8 +1131,8 @@ def halaman_laporan():
                     <span class="report-eyebrow">RINGKASAN AKADEMIK</span>
                     <h2>Laporan Data Akademik</h2>
                     <p>
-                        Ringkasan informasi dan data akademik yang tersimpan
-                        dalam sistem.
+                        Ringkasan informasi dan data akademik
+                        yang tersimpan dalam sistem.
                     </p>
                 </div>
                 <div class="report-header-icon">📊</div>
@@ -1087,7 +1198,7 @@ def halaman_laporan():
                     </div>
 
                     <div class="report-prodi-list">
-                        {rows_prodi}
+                        {html_distribusi}
                     </div>
                 </div>
 
@@ -1113,34 +1224,226 @@ def halaman_laporan():
             <div class="report-panel report-table-panel">
                 <div class="report-panel-heading">
                     <div>
-                        <h3>Laporan Data Mahasiswa</h3>
-                        <p>Daftar seluruh mahasiswa yang tersimpan dalam database.</p>
+                        <h3>Daftar Laporan Akademik</h3>
+                        <p>Pilih laporan yang ingin dicetak atau disimpan sebagai PDF.</p>
                     </div>
-                    <span class="report-total-badge">
-                        {total_mahasiswa} Data
-                    </span>
                 </div>
 
-                <div class="table-wrapper">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>No.</th>
-                                <th>NIM</th>
-                                <th>Nama Mahasiswa</th>
-                                <th>Jenis Kelamin</th>
-                                <th>Tanggal Lahir</th>
-                                <th>Program Studi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {rows_mahasiswa}
-                        </tbody>
-                    </table>
+                <div id="report-print-area">
+
+                    <div class="report-print-section" id="report-mahasiswa">
+                        <h2>Laporan Data Mahasiswa</h2>
+                        <p>Daftar seluruh mahasiswa</p>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>No.</th><th>NIM</th>
+                                    <th>Nama Mahasiswa</th>
+                                    <th>Jenis Kelamin</th>
+                                    <th>Tanggal Lahir</th>
+                                    <th>Alamat</th>
+                                    <th>Program Studi</th>
+                                </tr>
+                            </thead>
+                            <tbody>{rows_mahasiswa}</tbody>
+                        </table>
+                    </div>
+
+                    <div class="report-print-section" id="report-dosen">
+                        <h2>Laporan Data Dosen</h2>
+                        <p>Daftar seluruh dosen</p>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>No.</th><th>NIDN</th>
+                                    <th>Nama Dosen</th>
+                                    <th>No. Telepon</th>
+                                    <th>Program Studi</th>
+                                </tr>
+                            </thead>
+                            <tbody>{rows_dosen}</tbody>
+                        </table>
+                    </div>
+
+                    <div class="report-print-section" id="report-prodi">
+                        <h2>Laporan Data Program Studi</h2>
+                        <p>Daftar seluruh program studi</p>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>No.</th><th>ID Prodi</th>
+                                    <th>Nama Prodi</th>
+                                    <th>Jenjang</th>
+                                    <th>Akreditasi</th>
+                                </tr>
+                            </thead>
+                            <tbody>{rows_prodi}</tbody>
+                        </table>
+                    </div>
+
+                    <div class="report-print-section" id="report-mk">
+                        <h2>Laporan Data Mata Kuliah</h2>
+                        <p>Daftar seluruh mata kuliah</p>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>No.</th><th>ID MK</th>
+                                    <th>Nama Mata Kuliah</th>
+                                    <th>Semester</th>
+                                    <th>SKS</th>
+                                    <th>Nama Dosen</th>
+                                </tr>
+                            </thead>
+                            <tbody>{rows_mk}</tbody>
+                        </table>
+                    </div>
+
+                    <div class="report-print-section" id="report-krs">
+                        <h2>Laporan Data KRS</h2>
+                        <p>Daftar Kartu Rencana Studi mahasiswa</p>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>No.</th><th>ID KRS</th>
+                                    <th>NIM</th>
+                                    <th>Nama Mahasiswa</th>
+                                    <th>Mata Kuliah</th>
+                                    <th>Semester</th>
+                                    <th>Nilai Angka</th>
+                                </tr>
+                            </thead>
+                            <tbody>{rows_krs}</tbody>
+                        </table>
+                    </div>
+
                 </div>
+
+                <div class="report-print-buttons">
+                    <button onclick="printReport('report-mahasiswa')">🖨️ Cetak Mahasiswa</button>
+                    <button onclick="printReport('report-dosen')">🖨️ Cetak Dosen</button>
+                    <button onclick="printReport('report-prodi')">🖨️ Cetak Program Studi</button>
+                    <button onclick="printReport('report-mk')">🖨️ Cetak Mata Kuliah</button>
+                    <button onclick="printReport('report-krs')">🖨️ Cetak KRS</button>
+                </div>
+
             </div>
 
         </section>
+
+        <style>
+            .report-print-buttons {{
+                display: flex;
+                flex-wrap: wrap;
+                gap: 10px;
+                margin-top: 22px;
+            }}
+
+            .report-print-buttons button {{
+                border: none;
+                padding: 11px 17px;
+                border-radius: 8px;
+                background: #710014;
+                color: white;
+                font-weight: 600;
+                cursor: pointer;
+            }}
+
+            .report-print-buttons button:hover {{
+                background: #95001b;
+            }}
+
+            .report-print-section {{
+                display: none;
+            }}
+
+            @media print {{
+                @page {{
+                    size: landscape;
+                    margin: 15mm;
+                }}
+
+                body * {{
+                    visibility: hidden !important;
+                }}
+
+                #report-print-area,
+                #report-print-area * {{
+                    visibility: visible !important;
+                }}
+
+                #report-print-area {{
+                    position: absolute;
+                    left: 0;
+                    top: 0;
+                    width: 100%;
+                }}
+
+                .report-print-section {{
+                    display: none !important;
+                }}
+
+                .report-print-section.is-printing {{
+                    display: block !important;
+                }}
+
+                .report-print-buttons {{
+                    display: none !important;
+                }}
+
+                .report-print-section h2 {{
+                    text-align: center;
+                    margin-bottom: 5px;
+                }}
+
+                .report-print-section p {{
+                    text-align: center;
+                    margin-bottom: 20px;
+                }}
+
+                .report-print-section table {{
+                    width: 100%;
+                    border-collapse: collapse;
+                    font-size: 11px;
+                }}
+
+                .report-print-section th,
+                .report-print-section td {{
+                    border: 1px solid #333;
+                    padding: 8px;
+                    text-align: left;
+                }}
+
+                .report-print-section th {{
+                    background: #eeeeee !important;
+                    color: black !important;
+                    -webkit-print-color-adjust: exact;
+                    print-color-adjust: exact;
+                }}
+            }}
+        </style>
+
+        <script>
+            function printReport(id) {{
+                const sections = document.querySelectorAll('.report-print-section');
+
+                sections.forEach(function(section) {{
+                    section.classList.remove('is-printing');
+                }});
+
+                const selected = document.getElementById(id);
+
+                if (selected) {{
+                    selected.classList.add('is-printing');
+                    window.print();
+                }}
+            }}
+
+            window.addEventListener('afterprint', function() {{
+                document.querySelectorAll('.report-print-section').forEach(function(section) {{
+                    section.classList.remove('is-printing');
+                }});
+            }});
+        </script>
     """
 
     return layout("Laporan Data", "laporan", content)
