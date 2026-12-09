@@ -1551,7 +1551,7 @@ def user_layout(title, active, content, username):
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>{escape(title)}</title>
-        <link rel="stylesheet" href="{BASE_URL}/static/style.css">
+        <link rel="stylesheet" href="{BASE_URL}/static/style.css?v=2">
     </head>
     <body>
         {user_sidebar(active)}
