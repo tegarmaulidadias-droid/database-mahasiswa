@@ -1073,3 +1073,69 @@ tbody tr:hover td {
 .logout-button:hover {
     background: #b91c1c;
 }
+
+
+/* TOMBOL CETAK MAHASISWA */
+.student-print-button {
+    background: #202b46;
+    color: white;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.student-print-button:hover {
+    background: #394968;
+}
+
+/* PENGATURAN CETAK KRS DAN KHS */
+@media print {
+    @page {
+        size: A4 landscape;
+        margin: 15mm;
+    }
+
+    body * {
+        visibility: hidden !important;
+    }
+
+    #student-report-print,
+    #student-report-print * {
+        visibility: visible !important;
+    }
+
+    #student-report-print {
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        box-shadow: none !important;
+        border: none !important;
+    }
+
+    .student-print-button {
+        display: none !important;
+    }
+
+    .table-wrapper {
+        width: 100% !important;
+        overflow: visible !important;
+    }
+
+    .table-wrapper table {
+        width: 100% !important;
+        min-width: 0 !important;
+        table-layout: auto !important;
+    }
+
+    .table-wrapper th,
+    .table-wrapper td {
+        white-space: normal !important;
+        padding: 8px !important;
+        font-size: 11px !important;
+    }
+}
+

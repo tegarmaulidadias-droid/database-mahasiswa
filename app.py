@@ -1668,7 +1668,66 @@ def user_krs(nim, username, nilai_only=False):
         colspan = 6 if nilai_only else 5
         rows = f'<tr><td colspan="{colspan}" class="empty">Belum ada data.</td></tr>'
     last_heading = '<th>Nilai</th>' if nilai_only else ''
-    content = f"<section class='report-panel'><div class='report-panel-heading'><div><h3>{escape(title)}</h3><p>Data akademik berdasarkan akun mahasiswa yang sedang login</p></div></div><div class='table-wrapper'><table><thead><tr><th>Semester</th><th>Kode MK</th><th>Mata Kuliah</th><th>SKS</th><th>Dosen</th>{last_heading}</tr></thead><tbody>{rows}</tbody></table></div></section>"
+    
+    tombol_cetak = "Cetak KHS" if nilai_only else "Cetak KRS"
+
+    content = f"""
+    <style>
+        @media print {{
+            body * {{
+                visibility: hidden !important;
+            }}
+
+            #student-report-print,
+            #student-report-print * {{
+                visibility: visible !important;
+            }}
+
+            #student-report-print {{
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+            }}
+
+            .student-print-button {{
+                display: none !important;
+            }}
+        }}
+    </style>
+
+    <section class='report-panel' id='student-report-print'>
+        <div class='report-panel-heading'>
+            <div>
+                <h3>{escape(title)}</h3>
+                <p>Data akademik berdasarkan akun mahasiswa yang sedang login</p>
+            </div>
+
+            <button type="button"
+                    class="student-print-button"
+                    onclick="window.print()">
+                🖨️ {tombol_cetak}
+            </button>
+        </div>
+
+        <div class='table-wrapper'>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Semester</th>
+                        <th>Kode MK</th>
+                        <th>Mata Kuliah</th>
+                        <th>SKS</th>
+                        <th>Dosen</th>
+                        {last_heading}
+                    </tr>
+                </thead>
+                <tbody>{rows}</tbody>
+            </table>
+        </div>
+    </section>
+    """
+
     return user_layout(title, active, content, username)
 
 
