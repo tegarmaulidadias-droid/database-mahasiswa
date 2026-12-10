@@ -52,8 +52,8 @@ def halaman_login(error=""):
             <div class="login-card">
 
                 <div class="login-header">
+                    <img src="{BASE_URL}/static/logo-uca.png" alt="Logo UCA" class="login-logo">
                     <h1>SISTEM INFORMASI AKADEMIK</h1>
-                    <p>Sistem Informasi Akademik</p>
                 </div>
 
                 {error_html}
@@ -1887,6 +1887,22 @@ class AppHandler(BaseHTTPRequestHandler):
                 self.wfile.write(css)
             except FileNotFoundError:
                 self.send_error(404, "File CSS tidak ditemukan")
+            return
+
+        if path == f"{BASE_URL}/static/logo-uca.png":
+            try:
+                with open("static/logo-uca.png", "rb") as file:
+                    image_data = file.read()
+
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(image_data)))
+                self.end_headers()
+                self.wfile.write(image_data)
+
+            except FileNotFoundError:
+                self.send_error(404, "Logo tidak ditemukan")
+
             return
 
        

@@ -24,7 +24,7 @@ body {
     width: 250px;
     height: 100vh;
 
-    background: #202b46;
+    background: #477D59;
     color: white;
 
     padding: 30px 20px;
@@ -36,7 +36,7 @@ body {
 }
 
 .brand p {
-    color: #b8c1d5;
+    color: #D7E9DC;
     font-size: 12px;
 
     margin-top: 8px;
@@ -47,7 +47,7 @@ body {
     display: block;
 
     text-decoration: none;
-    color: #d5dbea;
+    color: #E5F1E8;
 
     padding: 14px 15px;
     margin-bottom: 8px;
@@ -60,12 +60,12 @@ body {
 }
 
 .sidebar nav a:hover {
-    background: #394968;
+    background: #85C79A;
     color: white;
 }
 
 .sidebar nav a.active {
-    background: #394968;
+    background: #85C79A;
     color: white;
 }
 
@@ -117,7 +117,7 @@ body {
 
 
 .welcome {
-    background: #394968;
+    background: #85C79A;
     color: white;
 
     padding: 30px;
@@ -133,7 +133,7 @@ body {
 }
 
 .welcome p {
-    color: #e0e5ef;
+    color: #EAF4EC;
 
     font-size: 14px;
     line-height: 1.7;
@@ -185,7 +185,7 @@ body {
 .card p {
     font-size: 30px;
     font-weight: bold;
-    color: #394968;
+    color: #85C79A;
 }
 
 .card span {
@@ -256,7 +256,7 @@ body {
 }
 
 .table-heading strong {
-    color: #394968;
+    color: #85C79A;
 }
 
 .table-wrapper {
@@ -284,7 +284,7 @@ td {
 }
 
 th {
-    background: #202b46;
+    background: #477D59;
     color: white;
 
     font-weight: 600;
@@ -295,7 +295,7 @@ td {
 }
 
 tbody tr:hover td {
-    background: #f7f8fb;
+    background: #F4F8F5;
 }
 
 .empty {
@@ -336,7 +336,7 @@ tbody tr:hover td {
 .back-button {
     display: inline-block;
 
-    background: #394968;
+    background: #85C79A;
     color: white;
 
     text-decoration: none;
@@ -349,7 +349,7 @@ tbody tr:hover td {
 }
 
 .back-button:hover {
-    background: #202b46;
+    background: #477D59;
 }
 
 
@@ -942,7 +942,7 @@ tbody tr:hover td {
     display: flex;
     justify-content: center;
     align-items: center;
-    background: linear-gradient(135deg, #101827, #1e3a5f);
+    background: linear-gradient(135deg, #315B40, #477D59);
     font-family: Arial, sans-serif;
 }
 
@@ -967,14 +967,14 @@ tbody tr:hover td {
 
 .login-header h1 {
     margin: 0 0 8px;
-    color: #1e293b;
+    color: #315B40;
     font-size: 27px;
     letter-spacing: 2px;
 }
 
 .login-header p {
     margin: 0;
-    color: #64748b;
+    color: #718477;
     font-size: 14px;
 }
 
@@ -985,7 +985,7 @@ tbody tr:hover td {
 .login-group label {
     display: block;
     margin-bottom: 8px;
-    color: #334155;
+    color: #46634E;
     font-size: 14px;
     font-weight: bold;
 }
@@ -993,7 +993,7 @@ tbody tr:hover td {
 .login-group input {
     width: 100%;
     padding: 13px 14px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid #D2E3D5;
     border-radius: 8px;
     box-sizing: border-box;
     font-size: 14px;
@@ -1001,8 +1001,8 @@ tbody tr:hover td {
 }
 
 .login-group input:focus {
-    border-color: #2563eb;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    border-color: #477D59;
+    box-shadow: 0 0 0 3px rgba(133, 199, 154, 0.25);
 }
 
 .password-wrapper {
@@ -1019,8 +1019,8 @@ tbody tr:hover td {
     padding: 0 12px;
     border: none;
     border-radius: 8px;
-    background: #e2e8f0;
-    color: #334155;
+    background: #E7F0E8;
+    color: #46634E;
     cursor: pointer;
 }
 
@@ -1030,7 +1030,7 @@ tbody tr:hover td {
     margin-top: 5px;
     border: none;
     border-radius: 8px;
-    background: #1e3a5f;
+    background: #477D59;
     color: #ffffff;
     font-size: 15px;
     font-weight: bold;
@@ -1038,7 +1038,7 @@ tbody tr:hover td {
 }
 
 .login-button:hover {
-    background: #2563eb;
+    background: #477D59;
 }
 
 .login-footer {
@@ -1077,7 +1077,7 @@ tbody tr:hover td {
 
 /* TOMBOL CETAK MAHASISWA */
 .student-print-button {
-    background: #202b46;
+    background: #477D59;
     color: white;
     border: none;
     padding: 10px 16px;
@@ -1088,7 +1088,7 @@ tbody tr:hover td {
 }
 
 .student-print-button:hover {
-    background: #394968;
+    background: #85C79A;
 }
 
 /* PENGATURAN CETAK KRS DAN KHS */
@@ -1139,3 +1139,25 @@ tbody tr:hover td {
     }
 }
 
+/* HEADER LOGIN UCA */
+.login-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 30px;
+}
+
+.login-logo {
+    width: 110px;
+    height: auto;
+    object-fit: contain;
+    margin-bottom: 12px;
+}
+
+.login-header h1 {
+    font-size: 17px;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    margin: 0;
+    color: #315B40;
+}
