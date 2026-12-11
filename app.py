@@ -8,6 +8,7 @@ from http.cookies import SimpleCookie
 import secrets
 import hmac
 import hashlib
+from decimal import Decimal, InvalidOperation
 
 BASE_URL = ""
 
@@ -1524,6 +1525,435 @@ def halaman_register(error=""):
     </html>
     """
 
+def dosen_sidebar(active=""):
+    menus = [
+        ("Dashboard", "/dosen/dashboard", "dashboard"),
+        ("Mata Kuliah Saya", "/dosen/matakuliah", "matakuliah"),
+        ("Data Mahasiswa", "/dosen/mahasiswa", "mahasiswa"),
+        ("Input Nilai", "/dosen/nilai", "nilai"),
+        ("Absensi", "/dosen/absensi", "absensi"),
+        ("Profil Saya", "/dosen/profil", "profil")
+    ]
+
+    menu_html = "".join(
+        f'<a class="{"active" if active == key else ""}" href="{BASE_URL}{url}">{title}</a>'
+        for title, url, key in menus
+    )
+
+    return f"""
+    <aside class="sidebar">
+        <div class="brand">
+            <img
+                src="{BASE_URL}/static/logo-uca-dashboard.png"
+                alt="Logo Universitas Cendekia Abditama"
+                style="width: 230px; max-width: 100%; height: auto; display: block; margin: 0 auto 18px;"
+            >
+            <h2>DOSEN</h2>
+            <p>Sistem Informasi Akademik</p>
+        </div>
+        <nav>{menu_html}</nav>
+    </aside>
+    """
+
+
+def dosen_layout(title, active, content, username):
+    return f"""
+    <!DOCTYPE html>
+    <html lang="id">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>{escape(title)}</title>
+        <link rel="stylesheet" href="{BASE_URL}/static/style.css?v=2">
+    </head>
+    <body>
+        {dosen_sidebar(active)}
+        <main class="main-content">
+            <header class="topbar">
+                <div>
+                    <h1>{escape(title)}</h1>
+                    <p>Sistem Informasi Akademik</p>
+                </div>
+                <div class="admin-info">
+                    <div class="admin-label">{escape(username)}</div>
+                    <a href="{BASE_URL}/logout" class="logout-button">Logout</a>
+                </div>
+            </header>
+            {content}
+        </main>
+    </body>
+    </html>
+    """
+
+
+def dosen_dashboard(nidn, username):
+    dosen = get_dosen(nidn)
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute(
+        "SELECT COUNT(*) FROM mata_kuliah WHERE nidn = %s",
+        (nidn,)
+    )
+    jumlah_mk = cursor.fetchone()[0]
+
+    cursor.execute(
+        """
+        SELECT COUNT(DISTINCT k.nim)
+        FROM krs k
+        JOIN mata_kuliah mk ON k.id_mk = mk.id_mk
+        WHERE mk.nidn = %s
+        """,
+        (nidn,)
+    )
+    jumlah_mahasiswa = cursor.fetchone()[0]
+
+    cursor.close()
+    conn.close()
+
+    nama = dosen["nama_dosen"] if dosen else username
+
+    content = f"""
+        <section class="welcome">
+            <h2>Selamat Datang, {escape(str(nama))}!</h2>
+            <p>Selamat datang di halaman Dosen. Di sini lu dapat mengelola mata kuliah, melihat mahasiswa, dan memantau kegiatan akademik.</p>
+        </section>
+
+        <section>
+            <h2 class="section-title">Ringkasan Akademik</h2>
+            <div class="card-container">
+                <div class="card">
+                    <div class="card-icon">📚</div>
+                    <h3>Mata Kuliah Saya</h3>
+                    <p>{jumlah_mk}</p>
+                    <span>Total mata kuliah yang diampu</span>
+                </div>
+
+                <div class="card">
+                    <div class="card-icon">👨‍🎓</div>
+                    <h3>Mahasiswa</h3>
+                    <p>{jumlah_mahasiswa}</p>
+                    <span>Total mahasiswa pada mata kuliah saya</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="quick-access">
+            <h2>Informasi</h2>
+            <p>Gunakan menu di sebelah kiri untuk mengelola mata kuliah, melihat data mahasiswa, menginput nilai, dan mengelola absensi.</p>
+        </section>
+    """
+
+    return dosen_layout("Dashboard Dosen", "dashboard", content, username)
+
+def dosen_matakuliah(nidn, username):
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    cursor.execute("""
+        SELECT
+            id_mk,
+            nama_mk,
+            semester,
+            sks
+        FROM mata_kuliah
+        WHERE nidn = %s
+        ORDER BY semester, nama_mk
+    """, (nidn,))
+
+    data = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    rows = ""
+
+    for mk in data:
+        rows += f"""
+            <tr>
+                <td>{mk['id_mk']}</td>
+                <td>{escape(str(mk['nama_mk']))}</td>
+                <td>{mk['semester']}</td>
+                <td>{mk['sks']}</td>
+            </tr>
+        """
+
+    if not rows:
+        rows = """
+            <tr>
+                <td colspan="4" style="text-align:center;">
+                    Belum ada mata kuliah yang diampu.
+                </td>
+            </tr>
+        """
+
+    content = f"""
+        <section class="table-section">
+            <h2 class="section-title">Daftar Mata Kuliah Saya</h2>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID Mata Kuliah</th>
+                            <th>Nama Mata Kuliah</th>
+                            <th>Semester</th>
+                            <th>SKS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    """
+
+    return dosen_layout(
+        "Mata Kuliah Saya",
+        "matakuliah",
+        content,
+        username
+    )
+
+def dosen_mahasiswa(nidn, username):
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    cursor.execute("""
+        SELECT DISTINCT
+            m.nim,
+            m.nama_mahasiswa,
+            p.nama_prodi
+        FROM mahasiswa m
+        JOIN krs k ON m.nim = k.nim
+        JOIN mata_kuliah mk ON k.id_mk = mk.id_mk
+        LEFT JOIN program_studi p ON m.id_prodi = p.id_prodi
+        WHERE mk.nidn = %s
+        ORDER BY m.nama_mahasiswa
+    """, (nidn,))
+
+    data = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    rows = ""
+
+    for mhs in data:
+        rows += f"""
+            <tr>
+                <td>{escape(str(mhs['nim']))}</td>
+                <td>{escape(str(mhs['nama_mahasiswa']))}</td>
+                <td>{escape(str(mhs['nama_prodi'] or '-'))}</td>
+            </tr>
+        """
+
+    if not rows:
+        rows = """
+            <tr>
+                <td colspan="3" style="text-align:center;">
+                    Belum ada mahasiswa yang mengambil mata kuliah Anda.
+                </td>
+            </tr>
+        """
+
+    content = f"""
+        <section class="table-section">
+            <h2 class="section-title">Data Mahasiswa</h2>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>NIM</th>
+                            <th>Nama Mahasiswa</th>
+                            <th>Program Studi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    """
+
+    return dosen_layout(
+        "Data Mahasiswa",
+        "mahasiswa",
+        content,
+        username
+    )
+
+
+def dosen_nilai(nidn, username):
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    cursor.execute("""
+        SELECT
+            k.id_krs,
+            m.nim,
+            m.nama_mahasiswa,
+            mk.nama_mk,
+            k.semester,
+            k.nilai_angka
+        FROM krs k
+        JOIN mahasiswa m ON k.nim = m.nim
+        JOIN mata_kuliah mk ON k.id_mk = mk.id_mk
+        WHERE mk.nidn = %s
+        ORDER BY mk.nama_mk, m.nama_mahasiswa
+    """, (nidn,))
+
+    data = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    rows = ""
+
+    for item in data:
+        nilai = item["nilai_angka"]
+
+        rows += f"""
+            <tr>
+                <td>{escape(str(item['nim']))}</td>
+                <td>{escape(str(item['nama_mahasiswa']))}</td>
+                <td>{escape(str(item['nama_mk']))}</td>
+                <td>{item['semester']}</td>
+                <td>{nilai if nilai is not None else '-'}</td>
+                <td>
+                    <a href="{BASE_URL}/dosen/nilai/edit?id_krs={item['id_krs']}">
+                        Input / Edit Nilai
+                    </a>
+                </td>
+            </tr>
+        """
+
+    if not rows:
+        rows = """
+            <tr>
+                <td colspan="6" style="text-align:center;">
+                    Belum ada data mahasiswa pada mata kuliah Anda.
+                </td>
+            </tr>
+        """
+
+    content = f"""
+        <section class="table-section">
+            <h2 class="section-title">Input Nilai Mahasiswa</h2>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>NIM</th>
+                            <th>Nama Mahasiswa</th>
+                            <th>Mata Kuliah</th>
+                            <th>Semester</th>
+                            <th>Nilai</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    """
+
+    return dosen_layout(
+        "Input Nilai",
+        "nilai",
+        content,
+        username
+    )
+
+
+def form_dosen_nilai(nidn, username, id_krs):
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    cursor.execute("""
+        SELECT
+            k.id_krs,
+            k.nilai_angka,
+            m.nim,
+            m.nama_mahasiswa,
+            mk.nama_mk
+        FROM krs k
+        JOIN mahasiswa m ON k.nim = m.nim
+        JOIN mata_kuliah mk ON k.id_mk = mk.id_mk
+        WHERE k.id_krs = %s
+          AND mk.nidn = %s
+    """, (id_krs, nidn))
+
+    data = cursor.fetchone()
+
+    cursor.close()
+    conn.close()
+
+    if not data:
+        return dosen_layout(
+            "Data Nilai Tidak Ditemukan",
+            "nilai",
+            "<section class='welcome'><p>Data tidak ditemukan atau bukan mata kuliah yang Anda ampu.</p></section>",
+            username
+        )
+
+    nilai = data["nilai_angka"]
+
+    content = f"""
+        <section class="form-section">
+            <h2 class="section-title">Form Input Nilai</h2>
+
+            <form method="POST" action="{BASE_URL}/dosen/nilai/simpan">
+                <input type="hidden" name="id_krs" value="{data['id_krs']}">
+
+                <div class="form-group">
+                    <label>NIM</label>
+                    <input type="text" value="{escape(str(data['nim']))}" readonly>
+                </div>
+
+                <div class="form-group">
+                    <label>Nama Mahasiswa</label>
+                    <input type="text" value="{escape(str(data['nama_mahasiswa']))}" readonly>
+                </div>
+
+                <div class="form-group">
+                    <label>Mata Kuliah</label>
+                    <input type="text" value="{escape(str(data['nama_mk']))}" readonly>
+                </div>
+
+                <div class="form-group">
+                    <label>Nilai Angka (0 - 100)</label>
+                    <input
+                        type="number"
+                        name="nilai_angka"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        value="{nilai}"
+                        required
+                    >
+                </div>
+
+                <button type="submit" class="btn-primary">Simpan Nilai</button>
+                <a href="{BASE_URL}/dosen/nilai">Kembali</a>
+            </form>
+        </section>
+    """
+
+    return dosen_layout(
+        "Edit Nilai Mahasiswa",
+        "nilai",
+        content,
+        username
+    )
+
 
 def user_sidebar(active=""):
     menus = [
@@ -1934,7 +2364,15 @@ class AppHandler(BaseHTTPRequestHandler):
         if path == f"{BASE_URL}/register":
             if self.is_logged_in():
                 session = SESSIONS.get(self.get_session_id(), {})
-                destination = f"{BASE_URL}/user/dashboard" if session.get("role") == "mahasiswa" else f"{BASE_URL}/"
+                role = session.get("role")
+
+                if role == "mahasiswa":
+                    destination = f"{BASE_URL}/user/dashboard"
+                elif role == "dosen":
+                    destination = f"{BASE_URL}/dosen/dashboard"
+                else:
+                    destination = f"{BASE_URL}/"
+
                 self.redirect(destination)
                 return
             self.send_html(halaman_register())
@@ -1943,7 +2381,15 @@ class AppHandler(BaseHTTPRequestHandler):
         if path == f"{BASE_URL}/login":
             if self.is_logged_in():
                 session = SESSIONS.get(self.get_session_id(), {})
-                destination = f"{BASE_URL}/user/dashboard" if session.get("role") == "mahasiswa" else f"{BASE_URL}/"
+                role = session.get("role")
+
+                if role == "mahasiswa":
+                    destination = f"{BASE_URL}/user/dashboard"
+                elif role == "dosen":
+                    destination = f"{BASE_URL}/dosen/dashboard"
+                else:
+                    destination = f"{BASE_URL}/"
+
                 self.redirect(destination)
                 return
             self.send_html(halaman_login())
@@ -1984,7 +2430,36 @@ class AppHandler(BaseHTTPRequestHandler):
             else:
                 self.redirect(f"{BASE_URL}/user/dashboard")
             return
+        if current_session.get("role") == "dosen":
+            nidn = current_session.get("nidn", "")
+            username = current_session.get("username", "Dosen")
 
+            if path in (
+                f"{BASE_URL}/",
+                f"{BASE_URL}/dosen",
+                f"{BASE_URL}/dosen/dashboard"
+            ):
+                self.send_html(dosen_dashboard(nidn, username))
+
+            elif path == f"{BASE_URL}/dosen/matakuliah":
+                self.send_html(dosen_matakuliah(nidn, username))
+
+            elif path == f"{BASE_URL}/dosen/mahasiswa":
+                self.send_html(dosen_mahasiswa(nidn, username))
+
+            elif path == f"{BASE_URL}/dosen/nilai":
+                self.send_html(dosen_nilai(nidn, username))
+
+            elif path == f"{BASE_URL}/dosen/nilai/edit":
+                id_krs = params.get("id_krs", [""])[0]
+                self.send_html(form_dosen_nilai(nidn, username, id_krs))
+
+
+            else:
+                self.redirect(f"{BASE_URL}/dosen/dashboard")
+
+            return
+        
         if current_session.get("role") != "admin":
             self.redirect(f"{BASE_URL}/login")
             return
@@ -2195,16 +2670,20 @@ class AppHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
 
+            
             conn = None
             cursor = None
             try:
                 conn = get_connection()
                 cursor = conn.cursor(dictionary=True)
+
+                # 1. Periksa akun Mahasiswa
                 cursor.execute(
                     "SELECT nim, username, password_hash FROM akun_mahasiswa WHERE username=%s",
                     (username,)
                 )
                 account = cursor.fetchone()
+
                 if account and verify_password(password, account["password_hash"]):
                     session_id = secrets.token_urlsafe(32)
                     SESSIONS[session_id] = {
@@ -2216,8 +2695,30 @@ class AppHandler(BaseHTTPRequestHandler):
                     self.set_login_cookie(session_id)
                     self.send_header("Location", f"{BASE_URL}/user/dashboard")
                     self.end_headers()
+
                 else:
-                    self.send_html(halaman_login("Username atau password salah."), 401)
+                    # 2. Jika bukan Mahasiswa, periksa akun Dosen
+                    cursor.execute(
+                        "SELECT nidn, username, password_hash FROM akun_dosen WHERE username=%s",
+                        (username,)
+                    )
+                    account = cursor.fetchone()
+
+                    if account and verify_password(password, account["password_hash"]):
+                        session_id = secrets.token_urlsafe(32)
+                        SESSIONS[session_id] = {
+                            "role": "dosen",
+                            "nidn": account["nidn"],
+                            "username": account["username"]
+                        }
+                        self.send_response(303)
+                        self.set_login_cookie(session_id)
+                        self.send_header("Location", f"{BASE_URL}/dosen/dashboard")
+                        self.end_headers()
+
+                    else:
+                        self.send_html(halaman_login("Username atau password salah."), 401)
+
             except Exception:
                 self.send_html(halaman_login("Tidak dapat menghubungi database. Coba lagi."), 500)
             finally:
@@ -2225,6 +2726,7 @@ class AppHandler(BaseHTTPRequestHandler):
                     cursor.close()
                 if conn:
                     conn.close()
+
             return
 
         
@@ -2233,8 +2735,82 @@ class AppHandler(BaseHTTPRequestHandler):
             return
 
         current_session = SESSIONS.get(self.get_session_id(), {})
-        if current_session.get("role") != "admin":
-            self.redirect(f"{BASE_URL}/user/dashboard")
+        role = current_session.get("role")
+
+        # PROSES SIMPAN NILAI DOSEN
+        if path == f"{BASE_URL}/dosen/nilai/simpan":
+
+            if role != "dosen":
+                self.redirect(f"{BASE_URL}/login")
+                return
+
+            nidn = current_session.get("nidn")
+            id_krs = self.get_value(data, "id_krs")
+            nilai_input = self.get_value(data, "nilai_angka")
+
+            try:
+                id_krs = int(id_krs)
+            except (ValueError, TypeError):
+                self.send_error(400, "ID KRS tidak valid")
+                return
+
+            try:
+                nilai = Decimal(nilai_input)
+
+                if not nilai.is_finite() or nilai < 0 or nilai > 100:
+                    raise InvalidOperation
+
+            except (InvalidOperation, TypeError, ValueError):
+                self.send_error(400, "Nilai harus berupa angka antara 0 sampai 100")
+                return
+
+            conn = None
+            cursor = None
+
+            try:
+                conn = get_connection()
+                cursor = conn.cursor()
+
+                cursor.execute("""
+                    SELECT k.id_krs
+                    FROM krs k
+                    JOIN mata_kuliah mk ON k.id_mk = mk.id_mk
+                    WHERE k.id_krs = %s AND mk.nidn = %s
+                """, (id_krs, nidn))
+
+                data_krs = cursor.fetchone()
+
+                if not data_krs:
+                    self.send_error(403, "Anda tidak memiliki akses untuk mengubah nilai ini")
+                    return
+
+                cursor.execute("""
+                    UPDATE krs
+                    SET nilai_angka = %s
+                    WHERE id_krs = %s
+                """, (nilai, id_krs))
+
+                conn.commit()
+                self.redirect(f"{BASE_URL}/dosen/nilai")
+
+            except Exception:
+                if conn:
+                    conn.rollback()
+
+                self.send_error(500, "Gagal menyimpan nilai")
+
+            finally:
+                if cursor:
+                    cursor.close()
+
+                if conn:
+                    conn.close()
+
+            return
+
+        # PEMERIKSAAN KHUSUS ADMIN
+        if role != "admin":
+            self.redirect(f"{BASE_URL}/login")
             return
 
         if path == f"{BASE_URL}/mahasiswa/tambah":
