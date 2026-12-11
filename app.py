@@ -217,12 +217,14 @@ def get_krs(id_krs):
     return data
 
 
+
 def sidebar(active=""):
     menus = [
         ("Dashboard", "/", "dashboard"),
         ("Data Mahasiswa", "/mahasiswa", "mahasiswa"),
         ("Program Studi", "/prodi", "prodi"),
         ("Data Dosen", "/dosen", "dosen"),
+        ("Manajemen Akun Dosen", "/akun-dosen", "akun-dosen"),
         ("Mata Kuliah", "/matakuliah", "matakuliah"),
         ("Data KRS", "/krs", "krs"),
         ("Laporan", "/laporan", "laporan")
@@ -254,6 +256,7 @@ def sidebar(active=""):
     """
 
 
+
 def layout(title, active, content):
     return f"""
     <!DOCTYPE html>
@@ -282,6 +285,19 @@ def layout(title, active, content):
 
             {content}
         </main>
+    <script>
+    function togglePassword(id, button) {{
+        const input = document.getElementById(id);
+
+        if (input.type === "password") {{
+            input.type = "text";
+            button.querySelector(".eye-icon").textContent = "👁";
+        }} else {{
+            input.type = "password";
+            button.querySelector(".eye-icon").textContent = "👁";
+        }}
+    }}
+    </script>
     </body>
     </html>
     """
@@ -682,6 +698,111 @@ def form_dosen(mode="tambah", dosen=None, error=""):
         </section>
     """
     return layout(title, "dosen", content)
+
+
+
+def halaman_akun_dosen():
+    conn = None
+    cursor = None
+
+    try:
+        conn = get_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                ad.id_akun,
+                ad.nidn,
+                ad.username,
+                d.nama_dosen
+            FROM akun_dosen ad
+            JOIN dosen d ON ad.nidn = d.nidn
+            ORDER BY d.nama_dosen ASC
+        """)
+
+        daftar_akun = cursor.fetchall()
+
+        rows = ""
+
+        for akun in daftar_akun:
+            rows += f"""
+                <tr>
+                    <td>{escape(str(akun['nidn']))}</td>
+                    <td>{escape(str(akun['nama_dosen']))}</td>
+                    <td>{escape(str(akun['username']))}</td>
+                    <td>Aktif</td>
+                    <td>
+                        <a href="{BASE_URL}/akun-dosen/edit?id_akun={akun['id_akun']}"
+                        class="btn-submit">
+                            Edit
+                        </a>
+
+                        <form method="POST"
+                            action="{BASE_URL}/akun-dosen/hapus"
+                            style="display: inline;"
+                            onsubmit="return confirm('Yakin ingin menghapus akun dosen ini?')">
+
+                            <input type="hidden"
+                                name="id_akun"
+                                value="{akun['id_akun']}">
+
+                            <button type="submit" class="btn-cancel">
+                                Hapus
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+            """
+
+        content = f"""
+            <section class="table-section">
+                <h2>Manajemen Akun Dosen</h2>
+                <p>Daftar akun login dosen yang terdaftar.</p>
+
+                <div style="margin: 15px 0; text-align: right;">
+                    <a href="{BASE_URL}/akun-dosen/tambah"
+                       class="btn-submit">
+                        + Tambah Akun Dosen
+                    </a>
+                </div>
+
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>NIDN</th>
+                                <th>Nama Dosen</th>
+                                <th>Username</th>
+                                <th>Status</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        """
+
+        return layout(
+            "Manajemen Akun Dosen",
+            "akun-dosen",
+            content
+        )
+
+    except Exception as e:
+        return layout(
+            "Manajemen Akun Dosen",
+            "akun-dosen",
+            f"<p>Gagal memuat data: {escape(str(e))}</p>"
+        )
+
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
 
 
 def halaman_matakuliah(message=""):
@@ -1564,7 +1685,7 @@ def dosen_layout(title, active, content, username):
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>{escape(title)}</title>
-        <link rel="stylesheet" href="{BASE_URL}/static/style.css?v=2">
+        <link rel="stylesheet" href="{BASE_URL}/static/style.css?v=3">
     </head>
     <body>
         {dosen_sidebar(active)}
@@ -1825,7 +1946,8 @@ def dosen_nilai(nidn, username):
                 <td>{item['semester']}</td>
                 <td>{nilai if nilai is not None else '-'}</td>
                 <td>
-                    <a href="{BASE_URL}/dosen/nilai/edit?id_krs={item['id_krs']}">
+                    <a href="{BASE_URL}/dosen/nilai/edit?id_krs={item['id_krs']}"
+                        class="btn-submit">
                         Input / Edit Nilai
                     </a>
                 </td>
@@ -1955,13 +2077,471 @@ def form_dosen_nilai(nidn, username, id_krs):
     )
 
 
+def dosen_profil(nidn, username):
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    cursor.execute("""
+        SELECT
+            d.nidn,
+            d.nama_dosen,
+            d.no_telepon,
+            p.nama_prodi
+        FROM dosen d
+        LEFT JOIN program_studi p
+            ON d.id_prodi = p.id_prodi
+        WHERE d.nidn = %s
+    """, (nidn,))
+
+    dosen = cursor.fetchone()
+
+    cursor.close()
+    conn.close()
+
+    if not dosen:
+        return dosen_layout(
+            "Profil Saya",
+            "profil",
+            "<p>Data profil dosen tidak ditemukan.</p>",
+            username
+        )
+
+    content = f"""
+    <div class="content-header">
+        <h1>Profil Saya</h1>
+        <p>Informasi data pribadi dosen</p>
+    </div>
+
+    <div class="card">
+        <h3>Informasi Dosen</h3>
+
+        <table>
+            <tr>
+                <th>NIDN</th>
+                <td>{escape(str(dosen['nidn']))}</td>
+            </tr>
+            <tr>
+                <th>Nama Dosen</th>
+                <td>{escape(str(dosen['nama_dosen']))}</td>
+            </tr>
+            <tr>
+                <th>Nomor Telepon</th>
+                <td>{escape(str(dosen['no_telepon']))}</td>
+            </tr>
+            <tr>
+                <th>Program Studi</th>
+                <td>{escape(str(dosen['nama_prodi'] or '-'))}</td>
+            </tr>
+            <tr>
+                <th>Username</th>
+                <td>{escape(str(username))}</td>
+            </tr>
+        </table>
+    </div>
+    """
+
+    return dosen_layout(
+        "Profil Saya",
+        "profil",
+        content,
+        username
+    )
+
+
+
+
+def dosen_absensi(nidn, username, id_mk=""):
+    conn = None
+    cursor = None
+
+    try:
+        conn = get_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        # Ambil mata kuliah milik dosen yang sedang login
+        cursor.execute("""
+            SELECT id_mk, nama_mk, semester
+            FROM mata_kuliah
+            WHERE nidn = %s
+            ORDER BY semester, nama_mk
+        """, (nidn,))
+
+        matakuliah = cursor.fetchall()
+
+        content = """
+        <div class="content-header">
+            <h1>Absensi Mahasiswa</h1>
+            <p>Kelola kehadiran mahasiswa pada mata kuliah yang Anda ajar.</p>
+        </div>
+
+        <div class="card">
+            <h3>Pilih Mata Kuliah</h3>
+        """
+
+        if matakuliah:
+            content += f"""
+            <form method="GET" action="{BASE_URL}/dosen/absensi">
+                <label>Mata Kuliah</label>
+                <select name="id_mk" required>
+                    <option value="">-- Pilih Mata Kuliah --</option>
+            """
+
+            for mk in matakuliah:
+                selected = (
+                    "selected"
+                    if str(mk["id_mk"]) == str(id_mk)
+                    else ""
+                )
+
+                content += f"""
+                    <option value="{mk['id_mk']}" {selected}>
+                        {escape(str(mk['nama_mk']))}
+                        - Semester {mk['semester']}
+                    </option>
+                """
+
+            content += """
+                </select>
+                <br><br>
+                <button type="submit">Tampilkan Mahasiswa</button>
+            </form>
+            """
+
+        else:
+            content += "<p>Belum ada mata kuliah yang ditugaskan kepada Anda.</p>"
+
+        content += "</div>"
+
+        # Jika mata kuliah dipilih, tampilkan daftar mahasiswa
+        if id_mk:
+            try:
+                id_mk_int = int(id_mk)
+            except (ValueError, TypeError):
+                id_mk_int = None
+
+            if id_mk_int is not None:
+                cursor.execute("""
+                    SELECT id_mk, nama_mk
+                    FROM mata_kuliah
+                    WHERE id_mk = %s AND nidn = %s
+                """, (id_mk_int, nidn))
+
+                selected_mk = cursor.fetchone()
+
+                if selected_mk:
+                    cursor.execute("""
+                        SELECT DISTINCT
+                            k.id_krs,
+                            m.nim,
+                            m.nama_mahasiswa
+                        FROM krs k
+                        JOIN mahasiswa m ON k.nim = m.nim
+                        WHERE k.id_mk = %s
+                        ORDER BY m.nama_mahasiswa
+                    """, (id_mk_int,))
+
+                    mahasiswa = cursor.fetchall()
+
+                    content += f"""
+                    <div class="card">
+                        <h3>Daftar Mahasiswa - {escape(str(selected_mk['nama_mk']))}</h3>
+                    """
+
+                    if mahasiswa:
+                        content += f"""
+                        <form method="POST" action="{BASE_URL}/dosen/absensi/simpan">
+                            <input type="hidden" name="id_mk" value="{id_mk_int}">
+
+                            <label>Tanggal Absensi</label>
+                            <input type="date" name="tanggal" required>
+
+                            <br><br>
+
+                            <label>Pertemuan Ke-</label>
+                            <input type="number" name="pertemuan"
+                                   min="1" max="30" required>
+
+                            <br><br>
+
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>NIM</th>
+                                        <th>Nama Mahasiswa</th>
+                                        <th>Status Kehadiran</th>
+                                        <th>Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                        """
+
+                        for mhs in mahasiswa:
+                            id_krs = mhs["id_krs"]
+
+                            content += f"""
+                                <tr>
+                                    <td>{escape(str(mhs['nim']))}</td>
+                                    <td>{escape(str(mhs['nama_mahasiswa']))}</td>
+                                    <td>
+                                        <select name="status_{id_krs}" required>
+                                            <option value="">Pilih Status</option>
+                                            <option value="Hadir">Hadir</option>
+                                            <option value="Izin">Izin</option>
+                                            <option value="Sakit">Sakit</option>
+                                            <option value="Alpa">Alpa</option>
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <input type="text"
+                                               name="keterangan_{id_krs}"
+                                               placeholder="Opsional">
+                                    </td>
+                                </tr>
+                            """
+
+                        content += """
+                                </tbody>
+                            </table>
+
+                            <br>
+                            <button type="submit">Simpan Absensi</button>
+                        </form>
+                        """
+
+                    else:
+                        content += "<p>Belum ada mahasiswa yang mengambil mata kuliah ini.</p>"
+
+                    content += "</div>"
+
+                else:
+                    content += """
+                    <div class="card">
+                        <p>Mata kuliah tidak ditemukan atau bukan milik Anda.</p>
+                    </div>
+                    """
+
+        return dosen_layout(
+            "Absensi",
+            "absensi",
+            content,
+            username
+        )
+
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
+
+
+def user_absensi(nim, username):
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    cursor.execute("""
+        SELECT
+            a.tanggal,
+            a.pertemuan,
+            a.status,
+            a.keterangan,
+            mk.nama_mk,
+            d.nama_dosen
+        FROM absensi a
+        JOIN krs k ON a.id_krs = k.id_krs
+        JOIN mata_kuliah mk ON k.id_mk = mk.id_mk
+        LEFT JOIN dosen d ON mk.nidn = d.nidn
+        WHERE k.nim = %s
+        ORDER BY a.tanggal DESC, a.pertemuan DESC
+    """, (nim,))
+
+    data_absensi = cursor.fetchall()
+
+    cursor.execute("""
+        SELECT
+            mk.id_mk,
+            mk.nama_mk,
+            COUNT(*) AS total,
+            SUM(a.status = 'Hadir') AS hadir,
+            SUM(a.status = 'Izin') AS izin,
+            SUM(a.status = 'Sakit') AS sakit,
+            SUM(a.status = 'Alpa') AS alpa
+        FROM absensi a
+        JOIN krs k ON a.id_krs = k.id_krs
+        JOIN mata_kuliah mk ON k.id_mk = mk.id_mk
+        WHERE k.nim = %s
+        GROUP BY mk.id_mk, mk.nama_mk
+        ORDER BY mk.nama_mk
+    """, (nim,))
+
+    ringkasan_absensi = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    total_hadir = sum(int(item["hadir"] or 0) for item in ringkasan_absensi)
+    total_izin = sum(int(item["izin"] or 0) for item in ringkasan_absensi)
+    total_sakit = sum(int(item["sakit"] or 0) for item in ringkasan_absensi)
+    total_alpa = sum(int(item["alpa"] or 0) for item in ringkasan_absensi)
+
+    ringkasan_html = f"""
+    <div style="
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 15px;
+        margin: 25px 0;
+    ">
+        <div style="background:#e8f7ee; padding:20px; border-radius:12px;">
+            <h2 style="color:#198754; margin:0;">{total_hadir}</h2>
+            <p style="margin:5px 0 0; color:#555;">Hadir</p>
+        </div>
+
+        <div style="background:#e8f1ff; padding:20px; border-radius:12px;">
+            <h2 style="color:#0d6efd; margin:0;">{total_izin}</h2>
+            <p style="margin:5px 0 0; color:#555;">Izin</p>
+        </div>
+
+        <div style="background:#fff8e5; padding:20px; border-radius:12px;">
+            <h2 style="color:#d39e00; margin:0;">{total_sakit}</h2>
+            <p style="margin:5px 0 0; color:#555;">Sakit</p>
+        </div>
+
+        <div style="background:#fdeaea; padding:20px; border-radius:12px;">
+            <h2 style="color:#dc3545; margin:0;">{total_alpa}</h2>
+            <p style="margin:5px 0 0; color:#555;">Alpa</p>
+        </div>
+    </div>
+    """
+
+    rows = ""
+
+    ringkasan_per_mk = ""
+
+    for item in ringkasan_absensi:
+        nama_mk_ringkasan = escape(str(item["nama_mk"]))
+        total = int(item["total"] or 0)
+        hadir = int(item["hadir"] or 0)
+
+        persentase = (hadir / total * 100) if total > 0 else 0
+
+        ringkasan_per_mk += f"""
+        <div style="margin-bottom:20px;">
+            <div style="
+                display:flex;
+                justify-content:space-between;
+                margin-bottom:8px;
+            ">
+                <strong>{nama_mk_ringkasan}</strong>
+                <strong>{persentase:.1f}%</strong>
+            </div>
+
+            <div style="
+                background:#e9ecef;
+                height:12px;
+                border-radius:10px;
+                overflow:hidden;
+            ">
+                <div style="
+                    background:#198754;
+                    width:{persentase:.1f}%;
+                    height:100%;
+                    border-radius:10px;
+                "></div>
+            </div>
+
+            <small style="color:#666;">
+                Hadir {hadir} dari {total} pertemuan tercatat
+            </small>
+        </div>
+        """
+
+    if not ringkasan_per_mk:
+        ringkasan_per_mk = "<p>Belum ada ringkasan kehadiran.</p>"
+
+    for data in data_absensi:
+        tanggal = escape(str(data["tanggal"]))
+        nama_mk = escape(str(data["nama_mk"]))
+        nama_dosen = escape(str(data["nama_dosen"] or "-"))
+        pertemuan = escape(str(data["pertemuan"]))
+        status = escape(str(data["status"]))
+        keterangan = escape(str(data["keterangan"] or "-"))
+
+        rows += f"""
+        <tr>
+            <td>{tanggal}</td>
+            <td>{nama_mk}</td>
+            <td>{nama_dosen}</td>
+            <td>{pertemuan}</td>
+            <td>{status}</td>
+            <td>{keterangan}</td>
+        </tr>
+        """
+
+    if not rows:
+        rows = """
+        <tr>
+            <td colspan="6" style="text-align:center; padding:25px;">
+                Belum ada data absensi.
+            </td>
+        </tr>
+        """
+
+
+    content = f"""
+    <div class="content-card">
+        <h2>Ringkasan Kehadiran</h2>
+        <p>Berikut adalah ringkasan kehadiran Anda pada setiap mata kuliah.</p>
+
+        {ringkasan_html}
+
+        <div style="margin-bottom:20px;">
+            <h3>Persentase Kehadiran per Mata Kuliah</h3>
+            <p>Persentase dihitung dari jumlah hadir dibandingkan seluruh pertemuan yang sudah tercatat.</p>
+
+            <div style="margin-top:20px;">
+                {ringkasan_per_mk}
+            </div>
+        </div>
+
+        <h3 style="margin-top:30px; margin-bottom:15px;">
+            Riwayat Absensi
+        </h3>
+
+        <div style="overflow-x:auto; margin-top:20px;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Tanggal</th>
+                        <th>Mata Kuliah</th>
+                        <th>Dosen</th>
+                        <th>Pertemuan</th>
+                        <th>Status</th>
+                        <th>Keterangan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    """
+
+
+    return user_layout(
+        "Absensi Saya",
+        "absensi",
+        content,
+        username
+    )
+
 def user_sidebar(active=""):
     menus = [
-        ("Dashboard", "/user/dashboard", "dashboard"),
-        ("Profil Saya", "/user/profil", "profil"),
-        ("Kartu Rencana Studi", "/user/krs", "krs"),
-        ("Nilai Akademik", "/user/nilai", "nilai"),
-        ("Data Mata Kuliah", "/user/matakuliah", "matakuliah")
+    ("Dashboard", "/user/dashboard", "dashboard"),
+    ("Profil Saya", "/user/profil", "profil"),
+    ("Kartu Rencana Studi", "/user/krs", "krs"),
+    ("Nilai Akademik", "/user/nilai", "nilai"),
+    ("Data Mata Kuliah", "/user/matakuliah", "matakuliah"),
+    ("Absensi Saya", "/user/absensi", "absensi")
     ]
     menu_html = "".join(
         f'<a class="{"active" if active == key else ""}" href="{BASE_URL}{url}">{title}</a>'
@@ -2242,6 +2822,8 @@ class AppHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         params = parse_qs(parsed.query)
+
+        print("HALAMAN YANG DIBUKA:", path)
                 
         if path == f"{BASE_URL}/api/sync-data":
 
@@ -2427,6 +3009,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 self.send_html(user_krs(nim, username, True))
             elif path == f"{BASE_URL}/user/matakuliah":
                 self.send_html(user_matakuliah(nim, username))
+            elif path == f"{BASE_URL}/user/absensi":
+                self.send_html(user_absensi(nim, username))
             else:
                 self.redirect(f"{BASE_URL}/user/dashboard")
             return
@@ -2454,18 +3038,37 @@ class AppHandler(BaseHTTPRequestHandler):
                 id_krs = params.get("id_krs", [""])[0]
                 self.send_html(form_dosen_nilai(nidn, username, id_krs))
 
+            elif path == f"{BASE_URL}/dosen/profil":
+                self.send_html(dosen_profil(nidn, username))
+
+            elif path == f"{BASE_URL}/dosen/absensi":
+                id_mk = params.get("id_mk", [""])[0]
+                self.send_html(dosen_absensi(nidn, username, id_mk))
+
 
             else:
                 self.redirect(f"{BASE_URL}/dosen/dashboard")
 
             return
         
+
         if current_session.get("role") != "admin":
             self.redirect(f"{BASE_URL}/login")
             return
 
-        if path == f"{BASE_URL}/" or path == f"{BASE_URL}":
+        if path == f"{BASE_URL}/akun-dosen":
+            self.send_html(halaman_akun_dosen())
+
+        elif path == f"{BASE_URL}/akun-dosen/tambah":
+            self.send_html(form_akun_dosen())
+
+        elif path == f"{BASE_URL}/akun-dosen/edit":
+            id_akun = params.get("id_akun", [""])[0]
+            self.send_html(form_edit_akun_dosen(id_akun))
+
+        elif path == f"{BASE_URL}/":
             self.send_html(dashboard())
+
 
         
         elif path == f"{BASE_URL}/mahasiswa":
@@ -2808,10 +3411,345 @@ class AppHandler(BaseHTTPRequestHandler):
 
             return
 
+
+        # PROSES SIMPAN ABSENSI DOSEN
+        if path == f"{BASE_URL}/dosen/absensi/simpan":
+
+            if role != "dosen":
+                self.redirect(f"{BASE_URL}/login")
+                return
+
+            nidn = current_session.get("nidn")
+            id_mk = self.get_value(data, "id_mk")
+            tanggal = self.get_value(data, "tanggal")
+            pertemuan = self.get_value(data, "pertemuan")
+
+            # Validasi ID mata kuliah
+            try:
+                id_mk = int(id_mk)
+                pertemuan = int(pertemuan)
+
+                if pertemuan < 1 or pertemuan > 30:
+                    raise ValueError
+
+            except (ValueError, TypeError):
+                self.send_error(400, "Mata kuliah atau pertemuan tidak valid")
+                return
+
+            # Validasi tanggal
+            from datetime import date
+
+            try:
+                tanggal_obj = date.fromisoformat(tanggal)
+
+                if tanggal_obj > date.today():
+                    self.send_error(400, "Tanggal absensi tidak boleh di masa depan")
+                    return
+
+            except (ValueError, TypeError):
+                self.send_error(400, "Tanggal absensi tidak valid")
+                return
+
+            conn = None
+            cursor = None
+
+            try:
+                conn = get_connection()
+                cursor = conn.cursor(dictionary=True)
+
+                # Pastikan mata kuliah milik dosen yang login
+                cursor.execute("""
+                    SELECT id_mk
+                    FROM mata_kuliah
+                    WHERE id_mk = %s AND nidn = %s
+                """, (id_mk, nidn))
+
+                if not cursor.fetchone():
+                    self.send_error(403, "Anda tidak memiliki akses ke mata kuliah ini")
+                    return
+
+                # Ambil seluruh mahasiswa yang mengambil mata kuliah
+                cursor.execute("""
+                    SELECT id_krs
+                    FROM krs
+                    WHERE id_mk = %s
+                """, (id_mk,))
+
+                daftar_krs = cursor.fetchall()
+
+                if not daftar_krs:
+                    self.send_error(400, "Belum ada mahasiswa pada mata kuliah ini")
+                    return
+
+                # Simpan absensi setiap mahasiswa
+                for item in daftar_krs:
+                    id_krs = item["id_krs"]
+
+                    status = self.get_value(data, f"status_{id_krs}")
+                    keterangan = self.get_value(data, f"keterangan_{id_krs}")
+
+                    if status not in ("Hadir", "Izin", "Sakit", "Alpa"):
+                        raise ValueError("Status absensi tidak valid")
+
+                    cursor.execute("""
+                        INSERT INTO absensi
+                            (id_krs, tanggal, pertemuan, status, keterangan)
+                        VALUES (%s, %s, %s, %s, %s)
+                        ON DUPLICATE KEY UPDATE
+                            status = VALUES(status),
+                            keterangan = VALUES(keterangan)
+                    """, (
+                        id_krs,
+                        tanggal,
+                        pertemuan,
+                        status,
+                        keterangan if keterangan else None
+                    ))
+
+                conn.commit()
+                self.redirect(f"{BASE_URL}/dosen/absensi?id_mk={id_mk}")
+                
+            except ValueError as e:
+                if conn:
+                    conn.rollback()
+                self.send_error(400, str(e))
+
+            except Exception:
+                if conn:
+                    conn.rollback()
+                self.send_error(500, "Gagal menyimpan absensi")
+
+            finally:
+                if cursor:
+                    cursor.close()
+                if conn:
+                    conn.close()
+
+            return
+
+
         # PEMERIKSAAN KHUSUS ADMIN
         if role != "admin":
             self.redirect(f"{BASE_URL}/login")
             return
+
+
+        if path == f"{BASE_URL}/akun-dosen/hapus":
+            id_akun = self.get_value(data, "id_akun").strip()
+
+            if not id_akun.isdigit():
+                self.send_error(400, "ID akun tidak valid")
+                return
+
+            conn = None
+            cursor = None
+
+            try:
+                conn = get_connection()
+                cursor = conn.cursor()
+
+                cursor.execute("""
+                    DELETE FROM akun_dosen
+                    WHERE id_akun = %s
+                """, (id_akun,))
+
+                if cursor.rowcount == 0:
+                    conn.rollback()
+                    self.send_error(404, "Akun dosen tidak ditemukan")
+                    return
+
+                conn.commit()
+
+                self.redirect(f"{BASE_URL}/akun-dosen")
+                return
+
+            except Exception as e:
+                if conn:
+                    conn.rollback()
+
+                print("ERROR HAPUS AKUN DOSEN:", e)
+                self.send_error(500, "Gagal menghapus akun dosen")
+                return
+
+            finally:
+                if cursor:
+                    cursor.close()
+                if conn:
+                    conn.close()
+
+        
+        if path == f"{BASE_URL}/akun-dosen/edit":
+            id_akun = self.get_value(data, "id_akun").strip()
+            username = self.get_value(data, "username").strip()
+            password = self.get_value(data, "password").strip()
+
+            if not id_akun.isdigit() or not username:
+                self.send_error(400, "Data akun tidak valid")
+                return
+
+            if len(username) > 50:
+                self.send_error(400, "Username maksimal 50 karakter")
+                return
+
+            if password and len(password) < 8:
+                self.send_error(400, "Password minimal 8 karakter")
+                return
+
+            conn = None
+            cursor = None
+
+            try:
+                conn = get_connection()
+                cursor = conn.cursor(dictionary=True)
+
+                # Periksa apakah akun tersedia
+                cursor.execute("""
+                    SELECT id_akun
+                    FROM akun_dosen
+                    WHERE id_akun = %s
+                """, (id_akun,))
+
+                akun = cursor.fetchone()
+
+                if not akun:
+                    self.send_error(404, "Akun dosen tidak ditemukan")
+                    return
+
+                # Periksa username agar tidak digunakan akun lain
+                cursor.execute("""
+                    SELECT id_akun
+                    FROM akun_dosen
+                    WHERE username = %s
+                    AND id_akun != %s
+                """, (username, id_akun))
+
+                username_duplikat = cursor.fetchone()
+
+                if username_duplikat:
+                    self.send_error(400, "Username sudah digunakan")
+                    return
+
+                # Jika password diisi, username dan password diperbarui
+                if password:
+                    cursor.execute("""
+                        UPDATE akun_dosen
+                        SET username = %s,
+                            password_hash = %s
+                        WHERE id_akun = %s
+                    """, (
+                        username,
+                        hash_password(password),
+                        id_akun
+                    ))
+
+                # Jika password kosong, hanya username yang diperbarui
+                else:
+                    cursor.execute("""
+                        UPDATE akun_dosen
+                        SET username = %s
+                        WHERE id_akun = %s
+                    """, (username, id_akun))
+
+                conn.commit()
+
+                self.redirect(f"{BASE_URL}/akun-dosen")
+                return
+
+            except Exception as e:
+                if conn:
+                    conn.rollback()
+
+                self.send_error(500, "Gagal memperbarui akun dosen")
+                print("ERROR EDIT AKUN DOSEN:", e)
+                return
+
+            finally:
+                if cursor:
+                    cursor.close()
+                if conn:
+                    conn.close()
+
+
+        
+        # PROSES TAMBAH AKUN DOSEN
+        if path == f"{BASE_URL}/akun-dosen/tambah":
+            nidn = self.get_value(data, "nidn").strip()
+            username = self.get_value(data, "username").strip()
+            password = self.get_value(data, "password")
+
+            if not all([nidn, username, password]):
+                self.send_error(400, "Semua kolom wajib diisi")
+                return
+
+            if len(username) > 50:
+                self.send_error(400, "Username maksimal 50 karakter")
+                return
+
+            if len(password) < 8:
+                self.send_error(400, "Password minimal 8 karakter")
+                return
+
+            conn = None
+            cursor = None
+
+            try:
+                conn = get_connection()
+                cursor = conn.cursor()
+
+                # Pastikan dosen terdaftar
+                cursor.execute(
+                    "SELECT nidn FROM dosen WHERE nidn=%s",
+                    (nidn,)
+                )
+
+                if not cursor.fetchone():
+                    self.send_error(400, "Data dosen tidak ditemukan")
+                    return
+
+                # Cek NIDN atau username sudah digunakan
+                cursor.execute("""
+                    SELECT id_akun
+                    FROM akun_dosen
+                    WHERE nidn=%s OR username=%s
+                """, (nidn, username))
+
+                if cursor.fetchone():
+                    self.send_error(
+                        400,
+                        "Dosen sudah memiliki akun atau username sudah digunakan"
+                    )
+                    return
+
+                # Simpan akun dengan password yang sudah di-hash
+                cursor.execute("""
+                    INSERT INTO akun_dosen
+                    (nidn, username, password_hash)
+                    VALUES (%s, %s, %s)
+                """, (
+                    nidn,
+                    username,
+                    hash_password(password)
+                ))
+
+                conn.commit()
+
+                self.redirect(f"{BASE_URL}/akun-dosen")
+
+            except Exception:
+                if conn:
+                    conn.rollback()
+
+                self.send_error(500, "Gagal membuat akun dosen")
+
+            finally:
+                if cursor:
+                    cursor.close()
+
+                if conn:
+                    conn.close()
+
+            return
+
 
         if path == f"{BASE_URL}/mahasiswa/tambah":
             nim = self.get_value(data, "nim")
@@ -3083,7 +4021,237 @@ class AppHandler(BaseHTTPRequestHandler):
         else:
             self.send_error(404, "Proses tidak ditemukan")
 
+def form_akun_dosen():
+    conn = None
+    cursor = None
 
+    try:
+        conn = get_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT d.nidn, d.nama_dosen
+            FROM dosen d
+            LEFT JOIN akun_dosen ad ON d.nidn = ad.nidn
+            WHERE ad.nidn IS NULL
+            ORDER BY d.nama_dosen ASC
+        """)
+
+        daftar_dosen = cursor.fetchall()
+
+        options = ""
+
+        for dosen in daftar_dosen:
+            options += f"""
+                <option value="{escape(str(dosen['nidn']))}">
+                    {escape(str(dosen['nidn']))} -
+                    {escape(str(dosen['nama_dosen']))}
+                </option>
+            """
+
+        if not options:
+            options = '<option value="">Semua dosen sudah memiliki akun</option>'
+
+        content = f"""
+            <section class="form-section">
+                <h2 class="section-title">Tambah Akun Dosen</h2>
+
+                <form class="data-form" method="POST"
+                      action="{BASE_URL}/akun-dosen/tambah">
+
+                    <div class="form-grid">
+
+                        <div class="form-group full">
+                            <label>Pilih Dosen</label>
+                            <select name="nidn" required>
+                                <option value="">-- Pilih Dosen --</option>
+                                {options}
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Username</label>
+                            <input type="text" name="username"
+                                   maxlength="50" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Password</label>
+                            <div style="position: relative;">
+                                <input type="password" name="password"
+                                    id="password-tambah"
+                                    minlength="8" required
+                                    style="padding-right: 45px;">
+
+                                <button type="button"
+                                        onclick="togglePassword('password-tambah', this)"
+                                        style="position: absolute; right: 10px; top: 50%;
+                                            transform: translateY(-50%);
+                                            border: none; background: none;
+                                            cursor: pointer;">
+                                    <span class="eye-icon">👁</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn-submit">
+                                Simpan Akun
+                            </button>
+
+                            <a href="{BASE_URL}/akun-dosen"
+                               class="btn-cancel">
+                                Kembali
+                            </a>
+                        </div>
+
+                    </div>
+                </form>
+            </section>
+        """
+
+        return layout(
+            "Tambah Akun Dosen",
+            "akun-dosen",
+            content
+        )
+
+    except Exception as e:
+        return layout(
+            "Tambah Akun Dosen",
+            "akun-dosen",
+            f"<p>Gagal memuat form: {escape(str(e))}</p>"
+        )
+
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
+
+
+def form_edit_akun_dosen(id_akun):
+    conn = None
+    cursor = None
+
+    try:
+        if not str(id_akun).isdigit():
+            return layout(
+                "Edit Akun Dosen",
+                "akun-dosen",
+                "<p>ID akun tidak valid.</p>"
+            )
+
+        conn = get_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                ad.id_akun,
+                ad.nidn,
+                ad.username,
+                d.nama_dosen
+            FROM akun_dosen ad
+            JOIN dosen d ON ad.nidn = d.nidn
+            WHERE ad.id_akun = %s
+        """, (id_akun,))
+
+        akun = cursor.fetchone()
+
+        if not akun:
+            return layout(
+                "Edit Akun Dosen",
+                "akun-dosen",
+                "<p>Akun dosen tidak ditemukan.</p>"
+            )
+
+        content = f"""
+            <section class="form-section">
+                <h2 class="section-title">Edit Akun Dosen</h2>
+
+                <form class="data-form" method="POST"
+                      action="{BASE_URL}/akun-dosen/edit">
+
+                    <input type="hidden" name="id_akun"
+                           value="{akun['id_akun']}">
+
+                    <div class="form-grid">
+
+                        <div class="form-group full">
+                            <label>NIDN</label>
+                            <input type="text"
+                                   value="{escape(str(akun['nidn']))}"
+                                   disabled>
+                        </div>
+
+                        <div class="form-group full">
+                            <label>Nama Dosen</label>
+                            <input type="text"
+                                   value="{escape(str(akun['nama_dosen']))}"
+                                   disabled>
+                        </div>
+
+                        <div class="form-group full">
+                            <label>Username</label>
+                            <input type="text" name="username"
+                                   value="{escape(str(akun['username']))}"
+                                   maxlength="50" required>
+                        </div>
+
+                        <div class="form-group full">
+                            <label>Password Baru</label>
+                            <div style="position: relative;">
+                                <input type="password" name="password"
+                                    id="password-edit"
+                                    minlength="8"
+                                    placeholder="Kosongkan jika tidak diganti"
+                                    style="padding-right: 45px;">
+
+                                <button type="button"
+                                        onclick="togglePassword('password-edit', this)"
+                                        style="position: absolute; right: 10px; top: 50%;
+                                            transform: translateY(-50%);
+                                            border: none; background: none;
+                                            cursor: pointer;">
+                                    <span class="eye-icon">👁</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn-submit">
+                                Simpan Perubahan
+                            </button>
+
+                            <a href="{BASE_URL}/akun-dosen"
+                               class="btn-cancel">
+                                Kembali
+                            </a>
+                        </div>
+
+                    </div>
+                </form>
+            </section>
+        """
+
+        return layout(
+            "Edit Akun Dosen",
+            "akun-dosen",
+            content
+        )
+
+    except Exception as e:
+        return layout(
+            "Edit Akun Dosen",
+            "akun-dosen",
+            f"<p>Gagal memuat form: {escape(str(e))}</p>"
+        )
+
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
 
 
 if __name__ == "__main__":
