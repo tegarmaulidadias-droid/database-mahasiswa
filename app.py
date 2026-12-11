@@ -238,13 +238,18 @@ def sidebar(active=""):
         """
 
     return f"""
-        <aside class="sidebar">
-            <div class="brand">
-                <h2>ADMIN PANEL</h2>
-                <p>Sistem Informasi Akademik</p>
-            </div>
-            <nav>{menu_html}</nav>
-        </aside>
+    <aside class="sidebar">
+        <div class="brand">
+            <img
+                src="{BASE_URL}/static/logo-uca-dashboard.png"
+                alt="Logo Universitas Cendekia Abditama"
+                style="width: 230px; max-width: 100%; height: auto; display: block; margin: 0 auto 18px;"
+            >
+            <h2>ADMIN PANEL</h2>
+            <p>Sistem Informasi Akademik</p>
+        </div>
+        <nav>{menu_html}</nav>
+    </aside>
     """
 
 
@@ -1533,13 +1538,18 @@ def user_sidebar(active=""):
         for title, url, key in menus
     )
     return f"""
-        <aside class="sidebar">
-            <div class="brand">
-                <h2>MAHASISWA</h2>
-                <p>Sistem Informasi Akademik</p>
-            </div>
-            <nav>{menu_html}</nav>
-        </aside>
+    <aside class="sidebar">
+        <div class="brand">
+            <img
+                src="{BASE_URL}/static/logo-uca-dashboard.png"
+                alt="Logo Universitas Cendekia Abditama"
+                style="width: 230px; max-width: 100%; height: auto; display: block; margin: 0 auto 18px;"
+            >
+            <h2>MAHASISWA</h2>
+            <p>Sistem Informasi Akademik</p>
+        </div>
+        <nav>{menu_html}</nav>
+    </aside>
     """
 
 
@@ -1802,7 +1812,7 @@ class AppHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         params = parse_qs(parsed.query)
-                # API SINKRONISASI DATABASE
+                
         if path == f"{BASE_URL}/api/sync-data":
 
             api_key = os.environ.get("SYNC_API_KEY", "")
@@ -1889,6 +1899,22 @@ class AppHandler(BaseHTTPRequestHandler):
                 self.send_error(404, "File CSS tidak ditemukan")
             return
 
+        if path == f"{BASE_URL}/static/logo-uca-dashboard.png":
+            try:
+                with open("static/logo-uca-dashboard.png", "rb") as file:
+                    image_data = file.read()
+
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(image_data)))
+                self.end_headers()
+                self.wfile.write(image_data)
+
+            except FileNotFoundError:
+                self.send_error(404, "Logo dashboard tidak ditemukan")
+
+            return
+
         if path == f"{BASE_URL}/static/logo-uca.png":
             try:
                 with open("static/logo-uca.png", "rb") as file:
@@ -1905,7 +1931,6 @@ class AppHandler(BaseHTTPRequestHandler):
 
             return
 
-       
         if path == f"{BASE_URL}/register":
             if self.is_logged_in():
                 session = SESSIONS.get(self.get_session_id(), {})
