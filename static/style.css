@@ -1075,7 +1075,6 @@ tbody tr:hover td {
 }
 
 
-/* TOMBOL CETAK MAHASISWA */
 .student-print-button {
     background: #477D59;
     color: white;
@@ -1091,7 +1090,6 @@ tbody tr:hover td {
     background: #85C79A;
 }
 
-/* PENGATURAN CETAK KRS DAN KHS */
 @media print {
     @page {
         size: A4 landscape;
@@ -1139,7 +1137,6 @@ tbody tr:hover td {
     }
 }
 
-/* HEADER LOGIN UCA */
 .login-header {
     display: flex;
     flex-direction: column;
@@ -1162,10 +1159,6 @@ tbody tr:hover td {
     color: #315B40;
 }
 
-
-/* ==========================================
-   PERBAIKAN TAMPILAN INPUT NILAI DOSEN
-========================================== */
 
 .main-content .form-section form {
     background: #ffffff;
@@ -1227,7 +1220,6 @@ tbody tr:hover td {
     background: #315B40;
 }
 
-/* TOMBOL KEMBALI */
 
 .main-content .form-section a {
     display: inline-flex;
@@ -1249,12 +1241,6 @@ tbody tr:hover td {
 }
 
 
-/* ==========================================
-   PERBAIKAN HALAMAN ABSENSI
-========================================== */
-
-/* Judul halaman */
-
 .main-content .content-header {
     margin-bottom: 22px;
 }
@@ -1269,7 +1255,6 @@ tbody tr:hover td {
     color: #777;
 }
 
-/* Card absensi */
 
 .main-content .card {
     background: white;
@@ -1279,7 +1264,6 @@ tbody tr:hover td {
     box-shadow: 0 3px 12px rgba(0, 0, 0, 0.04);
 }
 
-/* Dropdown mata kuliah */
 
 .main-content .card form select {
     padding: 12px 14px;
@@ -1299,7 +1283,6 @@ tbody tr:hover td {
     box-shadow: 0 0 0 3px rgba(133, 199, 154, 0.15);
 }
 
-/* Input tanggal, pertemuan, dan keterangan */
 
 .main-content .card form input {
     padding: 11px 13px;
@@ -1323,7 +1306,6 @@ tbody tr:hover td {
     min-width: 120px;
 }
 
-/* Tabel absensi */
 
 .main-content .card table {
     width: 100%;
@@ -1351,7 +1333,7 @@ tbody tr:hover td {
     background: #F4F8F5;
 }
 
-/* Dropdown status */
+
 
 .main-content .card table select {
     width: 100%;
@@ -1363,13 +1345,13 @@ tbody tr:hover td {
     font-size: 13px;
 }
 
-/* Tombol simpan */
+
 
 .main-content .card form button {
     margin-top: 15px;
 }
 
-/* Responsif */
+
 
 @media (max-width: 650px) {
     .main-content .form-section form,
@@ -1388,7 +1370,7 @@ tbody tr:hover td {
     }
 }
 
-/* TOMBOL INPUT / EDIT NILAI DOSEN */
+
 
 .table-section .btn-submit {
     display: inline-flex;
@@ -1409,7 +1391,7 @@ tbody tr:hover td {
     background: #315B40;
 }
 
-/* TOMBOL AKSI INPUT NILAI DOSEN */
+
 
 .table-section a.btn-submit {
     display: inline-flex !important;

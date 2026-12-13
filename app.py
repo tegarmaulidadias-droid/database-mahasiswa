@@ -1045,10 +1045,6 @@ def halaman_laporan():
     conn = get_connection()
     cursor = conn.cursor(dictionary=True)
 
-    # ==========================================
-    # 1. RINGKASAN DATA
-    # ==========================================
-
     cursor.execute("SELECT COUNT(*) AS total FROM mahasiswa")
     total_mahasiswa = cursor.fetchone()["total"]
 
@@ -1064,10 +1060,6 @@ def halaman_laporan():
     cursor.execute("SELECT COUNT(*) AS total FROM krs")
     total_krs = cursor.fetchone()["total"]
 
-    # ==========================================
-    # 2. DATA MAHASISWA
-    # ==========================================
-
     cursor.execute("""
         SELECT m.nim, m.nama_mahasiswa, m.jenis_kelamin,
                m.tanggal_lahir, m.alamat, p.nama_prodi
@@ -1077,10 +1069,6 @@ def halaman_laporan():
     """)
     data_mahasiswa = cursor.fetchall()
 
-    # ==========================================
-    # 3. DATA DOSEN
-    # ==========================================
-
     cursor.execute("""
         SELECT d.nidn, d.nama_dosen, d.no_telepon, p.nama_prodi
         FROM dosen d
@@ -1089,20 +1077,12 @@ def halaman_laporan():
     """)
     data_dosen = cursor.fetchall()
 
-    # ==========================================
-    # 4. DATA PROGRAM STUDI
-    # ==========================================
-
     cursor.execute("""
         SELECT id_prodi, nama_prodi, jenjang, akreditasi
         FROM program_studi
         ORDER BY id_prodi
     """)
     data_prodi_lengkap = cursor.fetchall()
-
-    # ==========================================
-    # 5. DATA MATA KULIAH
-    # ==========================================
 
     cursor.execute("""
         SELECT mk.id_mk, mk.nama_mk, mk.semester,
@@ -1113,10 +1093,6 @@ def halaman_laporan():
     """)
     data_mk = cursor.fetchall()
 
-    # ==========================================
-    # 6. DATA KRS
-    # ==========================================
-
     cursor.execute("""
         SELECT k.id_krs, k.nim, m.nama_mahasiswa,
                mk.nama_mk, k.semester, k.nilai_angka
@@ -1126,10 +1102,6 @@ def halaman_laporan():
         ORDER BY k.id_krs
     """)
     data_krs = cursor.fetchall()
-
-    # ==========================================
-    # 7. DISTRIBUSI MAHASISWA PER PRODI
-    # ==========================================
 
     cursor.execute("""
         SELECT p.nama_prodi, COUNT(m.nim) AS jumlah_mahasiswa
@@ -1142,10 +1114,6 @@ def halaman_laporan():
 
     cursor.close()
     conn.close()
-
-    # ==========================================
-    # 8. FUNGSI MEMBUAT BARIS TABEL
-    # ==========================================
 
     def buat_rows(data, kolom, jumlah_kolom):
         hasil = ""
@@ -1181,10 +1149,6 @@ def halaman_laporan():
 
         return hasil
 
-    # ==========================================
-    # 9. MEMBUAT TABEL 5 LAPORAN
-    # ==========================================
-
     rows_mahasiswa = buat_rows(
         data_mahasiswa,
         ["nim", "nama_mahasiswa", "jenis_kelamin",
@@ -1217,10 +1181,6 @@ def halaman_laporan():
         6
     )
 
-    # ==========================================
-    # 10. DISTRIBUSI PROGRAM STUDI
-    # ==========================================
-
     html_distribusi = ""
 
     for prodi in distribusi_prodi:
@@ -1245,10 +1205,6 @@ def halaman_laporan():
 
     if not html_distribusi:
         html_distribusi = "<p>Belum ada data program studi.</p>"
-
-    # ==========================================
-    # 11. TAMPILAN HALAMAN LAPORAN
-    # ==========================================
 
     content = f"""
         <section class="report-page">
@@ -1576,7 +1532,6 @@ def halaman_laporan():
     return layout("Laporan Data", "laporan", content)
 
 
-# ========================= FITUR AKUN MAHASISWA =========================
 def hash_password(password):
     """Hash password dengan PBKDF2-HMAC-SHA256 dan salt acak."""
     salt = secrets.token_bytes(16)
@@ -2158,7 +2113,6 @@ def dosen_absensi(nidn, username, id_mk=""):
         conn = get_connection()
         cursor = conn.cursor(dictionary=True)
 
-        # Ambil mata kuliah milik dosen yang sedang login
         cursor.execute("""
             SELECT id_mk, nama_mk, semester
             FROM mata_kuliah
@@ -2212,7 +2166,6 @@ def dosen_absensi(nidn, username, id_mk=""):
 
         content += "</div>"
 
-        # Jika mata kuliah dipilih, tampilkan daftar mahasiswa
         if id_mk:
             try:
                 id_mk_int = int(id_mk)
@@ -2221,7 +2174,7 @@ def dosen_absensi(nidn, username, id_mk=""):
 
             if id_mk_int is not None:
                 cursor.execute("""
-                    SELECT id_mk, nama_mk
+                    SELECT id_mk, nama_mk, semester
                     FROM mata_kuliah
                     WHERE id_mk = %s AND nidn = %s
                 """, (id_mk_int, nidn))
@@ -2312,6 +2265,231 @@ def dosen_absensi(nidn, username, id_mk=""):
                         content += "<p>Belum ada mahasiswa yang mengambil mata kuliah ini.</p>"
 
                     content += "</div>"
+
+                    cursor.execute("""
+                        SELECT
+                            a.id_absensi,
+                            a.tanggal,
+                            a.pertemuan,
+                            a.status,
+                            a.keterangan,
+                            m.nim,
+                            m.nama_mahasiswa
+                        FROM absensi a
+                        JOIN krs k ON a.id_krs = k.id_krs
+                        JOIN mahasiswa m ON k.nim = m.nim
+                        WHERE k.id_mk = %s
+                        ORDER BY a.tanggal DESC, a.pertemuan DESC,
+                                 m.nama_mahasiswa ASC
+                    """, (id_mk_int,))
+
+                    riwayat_absensi = cursor.fetchall()
+                    rows_riwayat = ""
+                    rows_cetak = ""
+
+                    for item in riwayat_absensi:
+                        id_absensi = escape(str(item["id_absensi"]), quote=True)
+                        tanggal_riwayat = item["tanggal"]
+                        tanggal_riwayat = (
+                            tanggal_riwayat.strftime("%d-%m-%Y")
+                            if tanggal_riwayat else "-"
+                        )
+
+                        rows_cetak += f"""
+                            <tr>
+                                <td>{escape(str(item["nim"]))}</td>
+                                <td>{escape(str(item["nama_mahasiswa"]))}</td>
+                                <td>{escape(str(tanggal_riwayat))}</td>
+                                <td>{escape(str(item["pertemuan"]))}</td>
+                                <td>{escape(str(item["status"]))}</td>
+                                <td>{escape(str(item["keterangan"] or "-"))}</td>
+                            </tr>
+                        """
+
+                        rows_riwayat += f"""
+                            <tr>
+                                <td>{escape(str(item["nim"]))}</td>
+                                <td>{escape(str(item["nama_mahasiswa"]))}</td>
+                                <td>{escape(str(tanggal_riwayat))}</td>
+                                <td>{escape(str(item["pertemuan"]))}</td>
+                                <td>{escape(str(item["status"]))}</td>
+                                <td>{escape(str(item["keterangan"] or "-"))}</td>
+                                <td>
+                                    <form method="POST"
+                                          action="{BASE_URL}/dosen/absensi/hapus"
+                                          onsubmit="return confirm('Yakin ingin menghapus data absensi ini?')">
+                                        <input type="hidden" name="id_absensi"
+                                               value="{id_absensi}">
+                                        <input type="hidden" name="id_mk"
+                                               value="{id_mk_int}">
+                                        <button type="submit">🗑️ Hapus</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        """
+
+                    if not rows_riwayat:
+                        rows_riwayat = """
+                            <tr>
+                                <td colspan="7">Belum ada riwayat absensi.</td>
+                            </tr>
+                        """
+                        rows_cetak = """
+                            <tr>
+                                <td colspan="6">Belum ada riwayat absensi.</td>
+                            </tr>
+                        """
+
+                    content += f"""
+                    <div class="card">
+                        <div class="attendance-history-heading">
+                            <div>
+                                <h3>Riwayat Absensi</h3>
+                                <p>Daftar kehadiran mahasiswa pada mata kuliah ini.</p>
+                            </div>
+                            <button type="button" onclick="window.print()">
+                                🖨️ Cetak Laporan
+                            </button>
+                        </div>
+
+                        <div id="absensi-print-area">
+                            <div class="attendance-print-heading">
+                                <h2>LAPORAN RIWAYAT ABSENSI</h2>
+                                <p>Sistem Informasi Akademik</p>
+                                <p><strong>Mata Kuliah:</strong> {escape(str(selected_mk['nama_mk']))}</p>
+                                <p><strong>Semester:</strong> {escape(str(selected_mk['semester']))}</p>
+                                <p><strong>Dosen:</strong> {escape(str(username))}</p>
+                            </div>
+                            <table class="attendance-print-table">
+                                <thead>
+                                    <tr>
+                                        <th>NIM</th>
+                                        <th>Nama Mahasiswa</th>
+                                        <th>Tanggal</th>
+                                        <th>Pertemuan</th>
+                                        <th>Status</th>
+                                        <th>Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>{rows_cetak}</tbody>
+                            </table>
+                        </div>
+
+                        <div class="attendance-screen-table" style="overflow-x:auto;">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>NIM</th>
+                                        <th>Nama Mahasiswa</th>
+                                        <th>Tanggal</th>
+                                        <th>Pertemuan</th>
+                                        <th>Status</th>
+                                        <th>Keterangan</th>
+                                        <th>Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>{rows_riwayat}</tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <style>
+                        .attendance-history-heading {{
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: center;
+                            gap: 15px;
+                            margin-bottom: 15px;
+                        }}
+
+                        .attendance-history-heading button {{
+                            border: none;
+                            border-radius: 8px;
+                            padding: 10px 16px;
+                            background: #710014;
+                            color: white;
+                            font-weight: 600;
+                            cursor: pointer;
+                        }}
+
+                        .attendance-print-heading,
+                        .attendance-print-table {{
+                            display: none;
+                        }}
+
+                        @media print {{
+                            body * {{
+                                visibility: hidden !important;
+                            }}
+
+                            #absensi-print-area,
+                            #absensi-print-area * {{
+                                visibility: visible !important;
+                            }}
+
+                            #absensi-print-area {{
+                                display: block !important;
+                                position: absolute;
+                                left: 0;
+                                top: 0;
+                                width: 100%;
+                                padding: 15px;
+                                box-sizing: border-box;
+                                color: #000;
+                                background: #fff;
+                            }}
+
+                            .attendance-print-heading {{
+                                display: block !important;
+                                text-align: center;
+                                margin-bottom: 20px;
+                                color: #111 !important;
+                            }}
+
+                            .attendance-print-heading h2,
+                            .attendance-print-heading p,
+                            .attendance-print-heading strong {{
+                                color: #111 !important;
+                            }}
+
+                            .attendance-print-heading h2 {{
+                                margin-bottom: 5px;
+                            }}
+
+                            .attendance-print-table {{
+                                display: table !important;
+                                width: 100%;
+                                border-collapse: collapse;
+                                font-size: 11px;
+                            }}
+
+                            .attendance-print-table th,
+                            .attendance-print-table td {{
+                                border: 1px solid #333;
+                                padding: 7px;
+                                text-align: left;
+                            }}
+
+                            .attendance-print-table th {{
+                                background: #710014 !important;
+                                color: #fff !important;
+                                font-weight: 700;
+                                -webkit-print-color-adjust: exact;
+                                print-color-adjust: exact;
+                            }}
+
+                            .attendance-print-table td {{
+                                color: #222 !important;
+                                background: #fff !important;
+                            }}
+
+                            @page {{
+                                size: landscape;
+                                margin: 15mm;
+                            }}
+                        }}
+                    </style>
+                    """
 
                 else:
                     content += """
@@ -3280,7 +3458,6 @@ class AppHandler(BaseHTTPRequestHandler):
                 conn = get_connection()
                 cursor = conn.cursor(dictionary=True)
 
-                # 1. Periksa akun Mahasiswa
                 cursor.execute(
                     "SELECT nim, username, password_hash FROM akun_mahasiswa WHERE username=%s",
                     (username,)
@@ -3300,7 +3477,6 @@ class AppHandler(BaseHTTPRequestHandler):
                     self.end_headers()
 
                 else:
-                    # 2. Jika bukan Mahasiswa, periksa akun Dosen
                     cursor.execute(
                         "SELECT nidn, username, password_hash FROM akun_dosen WHERE username=%s",
                         (username,)
@@ -3340,7 +3516,6 @@ class AppHandler(BaseHTTPRequestHandler):
         current_session = SESSIONS.get(self.get_session_id(), {})
         role = current_session.get("role")
 
-        # PROSES SIMPAN NILAI DOSEN
         if path == f"{BASE_URL}/dosen/nilai/simpan":
 
             if role != "dosen":
@@ -3411,8 +3586,62 @@ class AppHandler(BaseHTTPRequestHandler):
 
             return
 
+        if path == f"{BASE_URL}/dosen/absensi/hapus":
 
-        # PROSES SIMPAN ABSENSI DOSEN
+            if role != "dosen":
+                self.redirect(f"{BASE_URL}/login")
+                return
+
+            nidn = current_session.get("nidn")
+            id_absensi = self.get_value(data, "id_absensi").strip()
+            id_mk = self.get_value(data, "id_mk").strip()
+
+            if not id_absensi.isdigit() or not id_mk.isdigit():
+                self.send_error(400, "Data absensi tidak valid")
+                return
+
+            conn = None
+            cursor = None
+
+            try:
+                conn = get_connection()
+                cursor = conn.cursor(dictionary=True)
+
+                cursor.execute("""
+                    SELECT a.id_absensi
+                    FROM absensi a
+                    JOIN krs k ON a.id_krs = k.id_krs
+                    JOIN mata_kuliah mk ON k.id_mk = mk.id_mk
+                    WHERE a.id_absensi = %s
+                      AND mk.id_mk = %s
+                      AND mk.nidn = %s
+                """, (int(id_absensi), int(id_mk), nidn))
+
+                if not cursor.fetchone():
+                    self.send_error(403, "Anda tidak memiliki akses untuk menghapus absensi ini")
+                    return
+
+                cursor.execute(
+                    "DELETE FROM absensi WHERE id_absensi = %s",
+                    (int(id_absensi),)
+                )
+
+                conn.commit()
+                self.redirect(f"{BASE_URL}/dosen/absensi?id_mk={int(id_mk)}")
+
+            except Exception:
+                if conn:
+                    conn.rollback()
+                self.send_error(500, "Gagal menghapus data absensi")
+
+            finally:
+                if cursor:
+                    cursor.close()
+                if conn:
+                    conn.close()
+
+            return
+
         if path == f"{BASE_URL}/dosen/absensi/simpan":
 
             if role != "dosen":
@@ -3424,7 +3653,6 @@ class AppHandler(BaseHTTPRequestHandler):
             tanggal = self.get_value(data, "tanggal")
             pertemuan = self.get_value(data, "pertemuan")
 
-            # Validasi ID mata kuliah
             try:
                 id_mk = int(id_mk)
                 pertemuan = int(pertemuan)
@@ -3436,7 +3664,6 @@ class AppHandler(BaseHTTPRequestHandler):
                 self.send_error(400, "Mata kuliah atau pertemuan tidak valid")
                 return
 
-            # Validasi tanggal
             from datetime import date
 
             try:
@@ -3457,7 +3684,6 @@ class AppHandler(BaseHTTPRequestHandler):
                 conn = get_connection()
                 cursor = conn.cursor(dictionary=True)
 
-                # Pastikan mata kuliah milik dosen yang login
                 cursor.execute("""
                     SELECT id_mk
                     FROM mata_kuliah
@@ -3468,7 +3694,6 @@ class AppHandler(BaseHTTPRequestHandler):
                     self.send_error(403, "Anda tidak memiliki akses ke mata kuliah ini")
                     return
 
-                # Ambil seluruh mahasiswa yang mengambil mata kuliah
                 cursor.execute("""
                     SELECT id_krs
                     FROM krs
@@ -3481,7 +3706,6 @@ class AppHandler(BaseHTTPRequestHandler):
                     self.send_error(400, "Belum ada mahasiswa pada mata kuliah ini")
                     return
 
-                # Simpan absensi setiap mahasiswa
                 for item in daftar_krs:
                     id_krs = item["id_krs"]
 
@@ -3527,8 +3751,6 @@ class AppHandler(BaseHTTPRequestHandler):
 
             return
 
-
-        # PEMERIKSAAN KHUSUS ADMIN
         if role != "admin":
             self.redirect(f"{BASE_URL}/login")
             return
@@ -3602,7 +3824,6 @@ class AppHandler(BaseHTTPRequestHandler):
                 conn = get_connection()
                 cursor = conn.cursor(dictionary=True)
 
-                # Periksa apakah akun tersedia
                 cursor.execute("""
                     SELECT id_akun
                     FROM akun_dosen
@@ -3615,7 +3836,6 @@ class AppHandler(BaseHTTPRequestHandler):
                     self.send_error(404, "Akun dosen tidak ditemukan")
                     return
 
-                # Periksa username agar tidak digunakan akun lain
                 cursor.execute("""
                     SELECT id_akun
                     FROM akun_dosen
@@ -3629,7 +3849,6 @@ class AppHandler(BaseHTTPRequestHandler):
                     self.send_error(400, "Username sudah digunakan")
                     return
 
-                # Jika password diisi, username dan password diperbarui
                 if password:
                     cursor.execute("""
                         UPDATE akun_dosen
@@ -3642,7 +3861,6 @@ class AppHandler(BaseHTTPRequestHandler):
                         id_akun
                     ))
 
-                # Jika password kosong, hanya username yang diperbarui
                 else:
                     cursor.execute("""
                         UPDATE akun_dosen
@@ -3671,7 +3889,6 @@ class AppHandler(BaseHTTPRequestHandler):
 
 
         
-        # PROSES TAMBAH AKUN DOSEN
         if path == f"{BASE_URL}/akun-dosen/tambah":
             nidn = self.get_value(data, "nidn").strip()
             username = self.get_value(data, "username").strip()
@@ -3696,7 +3913,6 @@ class AppHandler(BaseHTTPRequestHandler):
                 conn = get_connection()
                 cursor = conn.cursor()
 
-                # Pastikan dosen terdaftar
                 cursor.execute(
                     "SELECT nidn FROM dosen WHERE nidn=%s",
                     (nidn,)
@@ -3706,7 +3922,6 @@ class AppHandler(BaseHTTPRequestHandler):
                     self.send_error(400, "Data dosen tidak ditemukan")
                     return
 
-                # Cek NIDN atau username sudah digunakan
                 cursor.execute("""
                     SELECT id_akun
                     FROM akun_dosen
@@ -3720,7 +3935,6 @@ class AppHandler(BaseHTTPRequestHandler):
                     )
                     return
 
-                # Simpan akun dengan password yang sudah di-hash
                 cursor.execute("""
                     INSERT INTO akun_dosen
                     (nidn, username, password_hash)
