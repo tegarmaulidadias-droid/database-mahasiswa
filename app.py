@@ -2629,7 +2629,7 @@ def user_dashboard(nim, username):
         <section>
             <h2 class="section-title">Ringkasan Akademik</h2>
             <div class="card-container">
-                <div class="card"><div class="card-icon">👨‍🎓</div><h3>Program Studi</h3><p style="font-size:18px">{escape(str(prodi))}</p><span>Program studi lu</span></div>
+                <div class="card"><div class="card-icon">👨‍🎓</div><h3>Program Studi</h3><p style="font-size:18px">{escape(str(prodi))}</p><span>Program studi kamu</span></div>
                 <div class="card"><div class="card-icon">📝</div><h3>Mata Kuliah Diambil</h3><p>{jumlah_krs}</p><span>Total data KRS</span></div>
                 <div class="card"><div class="card-icon">📊</div><h3>Nilai Tersedia</h3><p>{jumlah_nilai}</p><span>Nilai yang sudah diinput</span></div>
             </div>
