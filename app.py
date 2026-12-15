@@ -54,7 +54,9 @@ def halaman_login(error=""):
 
                 <div class="login-header">
                     <img src="{BASE_URL}/static/logo-uca.png" alt="Logo UCA" class="login-logo">
+
                     <h1>SISTEM INFORMASI AKADEMIK</h1>
+                    <h1 style="margin-top: 10px;">UNIVERSITAS CENDEKIA ABDITAMA</h1>
                 </div>
 
                 {error_html}
