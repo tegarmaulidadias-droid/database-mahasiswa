@@ -23,5 +23,5 @@ def get_connection():
         port=3306,
         user="root",
         password="",
-        database="db_data_mahasiswa"
+        database="db_data_mahasiswa_pemulihan"
     )
